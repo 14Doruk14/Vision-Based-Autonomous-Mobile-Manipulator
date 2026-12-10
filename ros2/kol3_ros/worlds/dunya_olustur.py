@@ -25,7 +25,7 @@ NESNELER_10C = NESNELER + [   # zor test: renk tür ile ters, bir küp dönük
     ("kup5", "kup", "kirmizi", 4, 2, 0.025, 30),
 ]
 KUTULAR = [(f"{tur}_kutusu", x / 1000, y / 1000) for tur, (x, y) in sahne.KUTU.items()]
-KUTU_KENAR = sahne.KUTU_KENAR / 1000
+KUTU_BOYUT = tuple(v / 1000 for v in sahne.KUTU_BOYUT)
 RENK = {"siyah": "0.05 0.05 0.05 1", "beyaz": "0.95 0.95 0.95 1",
         "kirmizi": "0.85 0.1 0.1 1", "mavi": "0.1 0.3 0.9 1",
         "gri": "0.5 0.5 0.5 1"}
@@ -83,7 +83,7 @@ def kutu(ad, x, y):
       <static>true</static>
       <pose>{x} {y} {TAHTA_KALINLIK / 2} 0 0 0</pose>
       <link name="link">
-        <visual name="gorunum"><geometry><box><size>{KUTU_KENAR} {KUTU_KENAR} {TAHTA_KALINLIK}</size></box></geometry>{malzeme("gri")}</visual>
+        <visual name="gorunum"><geometry><box><size>{KUTU_BOYUT[0]} {KUTU_BOYUT[1]} {TAHTA_KALINLIK}</size></box></geometry>{malzeme("gri")}</visual>
       </link>
     </model>"""
 

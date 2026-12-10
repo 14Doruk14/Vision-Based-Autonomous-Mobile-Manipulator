@@ -28,7 +28,6 @@ from tespit import nesneleri_tani  # noqa: E402
 HZ = 20                                          # yayın sıklığı (STM32 rampası da 20 ms adımlı)
 ADIM_SURESI = 1.0                                # bir ara noktadan diğerine (s)
 EV = [0.0, 90.0, 165.0, gorev.KISKAC_ACIK]       # taban, ust, tahrik, kiskac (model derecesi; MK2 sınırları içinde)
-YUVALAR = [(-17, -17), (17, -17), (-17, 17), (17, 17)]   # tepsideki 4 yer (mm, tepsi merkezine göre)
 TAHTA_X = (sahne.TAHTA_X0, sahne.TAHTA_X0 + sahne.KARE_MM * sahne.KARE_SAYISI)   # tahtanın sınırları (mm)
 TAHTA_Y = (-sahne.KARE_MM * sahne.KARE_SAYISI / 2, sahne.KARE_MM * sahne.KARE_SAYISI / 2)
 
@@ -88,7 +87,7 @@ class GorevDugumu(Node):
         """Bırakılan nesneyi tepsinin sıradaki boş yuvasına koy."""
         kutu = f"{n['sinif']}_kutusu"
         _, kx, ky = next(t for t in KUTULAR if t[0] == kutu)
-        dx, dy = YUVALAR[self.dolu[kutu] % len(YUVALAR)]
+        dx, dy = sahne.YUVALAR[self.dolu[kutu] % len(sahne.YUVALAR)]
         self.dolu[kutu] += 1
         self.koy(ad, kx * 1000 + dx, ky * 1000 + dy, gorev.TAHTA_KALINLIK + n["h"] / 2)
 
