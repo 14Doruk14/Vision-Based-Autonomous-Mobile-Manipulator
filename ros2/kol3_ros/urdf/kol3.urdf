@@ -46,5 +46,5 @@
   </link>
   <joint name="tabla_eklem" type="revolute"><parent link="on_kol"/><child link="tabla"/><origin xyz="0.14700 0.00000 0.00000"/><axis xyz="0 -1 0"/><limit lower="-6.3" upper="6.3" effort="1" velocity="1"/></joint>
   <link name="kiskac_ucu"/>
-  <joint name="kiskac_ucu_eklem" type="fixed"><parent link="tabla"/><child link="kiskac_ucu"/><origin xyz="-0.00442 0.00000 -0.11811"/></joint>
+  <joint name="kiskac_ucu_eklem" type="fixed"><parent link="tabla"/><child link="kiskac_ucu"/><origin xyz="-0.01964 0.00000 -0.13109"/></joint>
 </robot>
