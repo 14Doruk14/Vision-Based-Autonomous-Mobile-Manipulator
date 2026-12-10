@@ -32,7 +32,7 @@ ON_UCGEN_ACI = 130.5        # ön üçgende (009) 7->6 pim çizgisinin kıskaç 
 
 # Kıskaç: bilekten (7) tutma noktasına (M), kıskaç yatayken
 KISKAC_ILERI = 87.0         # ileri (kütüphanedeki L4)
-KISKAC_DUSUS = 0.0          # aşağı; standart kıskaç ~0. Aşağı L ara parçasıyla 60-100 (rover için)
+KISKAC_DUSUS = 80.0         # aşağı L ara parçası (V3 kıskacı, masa ve rover aynı); standart kıskaç ~0. Ölçülecek
 KISKAC_EGIM = -9.0          # kıskacın yatayla sabit açısı (derece, eksi = burnu aşağı). STL tahmini, ÖLÇÜLECEK
 
 # Eklem sınırları (kütüphane, deneysel)
