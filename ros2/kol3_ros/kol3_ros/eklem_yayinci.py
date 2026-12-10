@@ -1,6 +1,6 @@
 """3 servo açısını (parametre, derece) URDF'in 9 eklemine çevirip /joint_states'e yayınlar.
-Açılar rqt_reconfigure'da kaydırıcı olarak görünür; ön kolun sınırı ana kola bağlı olduğu için
-geçersiz duruşta yayın durur ve uyarı verilir.
+Açılar rqt_reconfigure'da kaydırıcı olarak görünür. Tahrikin geçerli aralığı ana kol açısına bağlı:
+kaydırıcı bu aralığın dışındaysa kol en yakın geçerli açıda durur ve uyarı yazılır (donmaz).
 """
 import os
 import sys
@@ -22,8 +22,10 @@ class EklemYayinci(Node):
         super().__init__("eklem_yayinci")
         self._aci_parametresi("taban", 0.0, k.TABAN_ARALIK)
         self._aci_parametresi("ust", 90.0, k.UST_ARALIK)
-        # tahrik = ön kolun tersi; ön kol sınırının en genişi (-90..30) + 180
-        self._aci_parametresi("tahrik", 165.0, (90.0, 210.0))
+        # tahrik = ön kol + 180; kaydırıcı aralığı = bütün ana kol açılarındaki ön kol sınırlarının birleşimi
+        alt = min(k.on_kol_sinir(u)[0] for u in k.UST_ARALIK) + 180.0
+        ust = max(k.on_kol_sinir(u)[1] for u in k.UST_ARALIK) + 180.0
+        self._aci_parametresi("tahrik", 165.0, (round(alt), round(ust)))
         self.yayin = self.create_publisher(JointState, "joint_states", 10)
         self.create_timer(0.05, self.yayinla)
 
@@ -34,11 +36,11 @@ class EklemYayinci(Node):
 
     def yayinla(self):
         taban, ust, tahrik = (self.get_parameter(ad).value for ad in ("taban", "ust", "tahrik"))
-        if not k.aci_gecerli(ust, tahrik):
-            lo, hi = k.on_kol_sinir(ust)
-            self.get_logger().warn(f"sınır dışı: ana kol {ust:.0f}° iken tahrik {lo + 180:.0f}..{hi + 180:.0f}° olmalı",
-                                   throttle_duration_sec=2.0)
-            return
+        lo, hi = (v + 180.0 for v in k.on_kol_sinir(ust))
+        if not lo <= tahrik <= hi:
+            self.get_logger().warn(f"sınır dışı: ana kol {ust:.0f}° iken tahrik {lo:.0f}..{hi:.0f}° olmalı, "
+                                   f"{min(max(tahrik, lo), hi):.0f}°'de tutuluyor", throttle_duration_sec=2.0)
+            tahrik = min(max(tahrik, lo), hi)
         m = JointState()
         m.header.stamp = self.get_clock().now().to_msg()
         m.name = k.URDF_EKLEMLER
