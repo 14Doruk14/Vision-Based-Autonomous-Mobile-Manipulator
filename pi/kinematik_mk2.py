@@ -25,6 +25,10 @@ L = {
     "5-7": 147.0,   # ön kol (EBAmk2_006_horarm)
 }
 P1 = (0.0, 92.0)            # omuz: tabanın dönme ekseninde, kol tabanının altından 92 mm
+# Bilek zinciri (pasif): 2 = arka çubuğun tabandaki pimi (001_base: omuzdan 37.9 geri, 20.2 yukarı)
+P2 = (P1[0] - 37.9, P1[1] + 20.2)
+UCGEN_TEPE = 111.4          # dirsek üçgeninin (007) tepe açısı; 5->4 = 5->3 açısı - bu
+ON_UCGEN_ACI = 130.5        # ön üçgende (009) 7->6 pim çizgisinin kıskaç tabanına göre açısı (ileri = 0)
 
 # Kıskaç: bilekten (7) tutma noktasına (M), kıskaç yatayken
 KISKAC_ILERI = 87.0         # ileri (kütüphanedeki L4)
@@ -76,7 +80,22 @@ def ileri(ust_deg, tahrik_deg):
     p["R"] = (p[5][0] + r[0], p[5][1] + r[1])
     on = _polar(L["5-7"], tahrik_deg + 180.0)
     p[7] = (p[5][0] + on[0], p[5][1] + on[1])
+    # bilek zinciri: iki paralelkenar -> 5->3 hep 1->2'ye, 7->6 hep 5->4'e paralel
+    d12 = (P2[0] - P1[0], P2[1] - P1[1])
+    p[2] = P2
+    p[3] = (p[5][0] + d12[0], p[5][1] + d12[1])
+    a54 = math.degrees(math.atan2(d12[1], d12[0])) - UCGEN_TEPE
+    d54 = _polar(math.hypot(*d12), a54)
+    p[4] = (p[5][0] + d54[0], p[5][1] + d54[1])
+    p[6] = (p[7][0] + d54[0], p[7][1] + d54[1])
     return p
+
+
+def kiskac_egimi_geometriden():
+    """Kıskacın yatayla açısı, pimlerden: 7->6 çizgisinin açısı - parçadaki açısı. Ölçüm: ~-9 derece."""
+    d12 = (P2[0] - P1[0], P2[1] - P1[1])
+    a76 = math.degrees(math.atan2(d12[1], d12[0])) - UCGEN_TEPE
+    return a76 - (180.0 - ON_UCGEN_ACI)
 
 
 def kiskac_ofseti(dusus=None, egim=None):
@@ -128,3 +147,29 @@ def tutma_noktasi_3b(taban_deg, ust_deg, tahrik_deg, dusus=None):
     m = tutma_noktasi(ust_deg, tahrik_deg, dusus)
     a = math.radians(taban_deg)
     return (m[0] * math.cos(a), m[0] * math.sin(a), m[1])
+
+
+# ---------- URDF (RViz/Gazebo) için ----------
+URDF_EKLEMLER = ["taban_eklem", "ust_kol_eklem", "tahrik_kolu_eklem", "tahrik_cubugu_eklem", "on_kol_eklem",
+                 "pasif_cubuk_eklem", "ucgen_eklem", "ust_cubuk_eklem", "tabla_eklem"]
+
+
+def _yon(a, b):
+    """a'dan b'ye giden çizginin yataydan açısı (radyan)."""
+    return math.atan2(b[1] - a[1], b[0] - a[0])
+
+
+def urdf_eklem_acilari(taban_deg, ust_deg, tahrik_deg):
+    """3 servo açısından URDF'teki 9 eklemin açısı (radyan, URDF_EKLEMLER sırasıyla).
+    URDF'te her eklem ebeveynine göre döner: çocuk mutlak açısı - ebeveyn mutlak açısı.
+    Kapalı zincir URDF'e sığmaz, pasif çubukların açıları burada ileri()'den hesaplanır."""
+    p = ileri(ust_deg, tahrik_deg)
+    u, t = math.radians(ust_deg), math.radians(tahrik_deg)
+    a53, a57 = _yon(p[5], p[3]), _yon(p[5], p[7])
+    return [math.radians(taban_deg), u, t,
+            _yon(p["V"], p["R"]) - t,      # tahrik çubuğu, tahrik kolunun ucunda
+            a57 - u,                       # ön kol, ana kolun ucunda
+            _yon(p[2], p[3]),              # arka pasif çubuk, tabanda
+            a53 - u,                       # dirsek üçgeni, ana kolun ucunda
+            _yon(p[4], p[6]) - a53,        # üst çubuk, üçgenin 4 piminde
+            _yon(p[7], p[6]) - a57]        # ön üçgen (kıskaç tablası), ön kolun ucunda

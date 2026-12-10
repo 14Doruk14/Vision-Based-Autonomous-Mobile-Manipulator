@@ -10,13 +10,16 @@ Plan: simulation first (kinematics -> URDF/RViz -> Gazebo table pick-and-place -
 | Step | What | State |
 |---|---|---|
 | 1 | MK2 geometry, forward/inverse kinematics, reach map (table and 30 mm rover) | done |
-| 2 | URDF + RViz with the MK2 STL parts | next |
-| 3 | Gazebo pick-and-place on the table | planned |
+| 2 | URDF + RViz with the MK2 STL parts (closed wrist chain solved in `urdf_eklem_acilari`) | done |
+| 3 | Gazebo pick-and-place on the table | next |
 | 4 | Rover base + basket | planned |
 
 ## Layout
 - `pi/kinematik_mk2.py` - MK2 kinematics (same interface as v2 `kinematik.py`: `ileri`, `tutma_noktasi`, `ters`, `ters_3b`, `tutma_noktasi_3b`)
 - `pi/adim1_erisim.py` - reach map -> `goruntuler/erisim_mk2.png`
+- `cad/stl_yerlesim.py` - places each STL on its URDF link from its two pin holes
+- `cad/urdf_olustur.py` - generates `ros2/kol3_ros/urdf/kol3.urdf` and a side-view check `goruntuler/urdf_onizleme.png`
+- `ros2/kol3_ros/` - ROS 2 Jazzy package: `ros2 launch kol3_ros kol3_rviz.launch.py` (RViz + sliders in rqt_reconfigure)
 - `cad/mk2_stl/` - EEZYbotARM MK2 parts by daGHIZmo (Thingiverse 1454048, CC BY-NC-SA)
 
 ## Geometry (measured from the STL pin holes)

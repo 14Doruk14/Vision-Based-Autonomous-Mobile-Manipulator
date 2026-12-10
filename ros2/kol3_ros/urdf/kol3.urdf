@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!-- urdf_olustur.py ÜRETTİ, elle değiştirme -->
+<robot name="robot_kol_v3">
+  <material name="turuncu"><color rgba="1.0 0.45 0.05 1"/></material>
+  <material name="gri"><color rgba="0.55 0.55 0.55 1"/></material>
+  <material name="koyu"><color rgba="0.2 0.2 0.2 1"/></material>
+  <link name="base_link">
+    <visual><origin xyz="0.03400 0.04500 0.00000" rpy="0.00000 0.00000 3.14159"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_012_mainbase.STL" scale="0.001 0.001 0.001"/></geometry><material name="gri"/></visual>
+  </link>
+  <link name="donen_taban">
+    <visual><origin xyz="-0.04600 0.04000 0.04900" rpy="0.00000 0.00000 -1.57080"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_001_base.STL" scale="0.001 0.001 0.001"/></geometry><material name="gri"/></visual>
+  </link>
+  <joint name="taban_eklem" type="revolute"><parent link="base_link"/><child link="donen_taban"/><axis xyz="0 0 1"/><limit lower="-0.7854" upper="0.7854" effort="1" velocity="1"/></joint>
+  <link name="ust_kol">
+    <visual><origin xyz="-0.01600 -0.01667 -0.01600" rpy="1.57079 -1.57079 -3.14159"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_002_mainarm.STL" scale="0.001 0.001 0.001"/></geometry><material name="turuncu"/></visual>
+  </link>
+  <joint name="ust_kol_eklem" type="revolute"><parent link="donen_taban"/><child link="ust_kol"/><origin xyz="0.00000 0.00000 0.09200"/><axis xyz="0 -1 0"/><limit lower="-6.3" upper="6.3" effort="1" velocity="1"/></joint>
+  <link name="tahrik_kolu">
+    <visual><origin xyz="0.07200 -0.00806 -0.01500" rpy="1.57080 0.00000 3.14159"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_003_varm.STL" scale="0.001 0.001 0.001"/></geometry><material name="turuncu"/></visual>
+  </link>
+  <joint name="tahrik_kolu_eklem" type="revolute"><parent link="donen_taban"/><child link="tahrik_kolu"/><origin xyz="0.00000 0.02800 0.09200"/><axis xyz="0 -1 0"/><limit lower="-6.3" upper="6.3" effort="1" velocity="1"/></joint>
+  <link name="tahrik_cubugu">
+    <visual><origin xyz="-0.00700 -0.00525 -0.00700" rpy="1.57079 -1.57079 -3.14159"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_004_link135.STL" scale="0.001 0.001 0.001"/></geometry><material name="turuncu"/></visual>
+  </link>
+  <joint name="tahrik_cubugu_eklem" type="revolute"><parent link="tahrik_kolu"/><child link="tahrik_cubugu"/><origin xyz="0.05750 0.00000 0.00000"/><axis xyz="0 -1 0"/><limit lower="-6.3" upper="6.3" effort="1" velocity="1"/></joint>
+  <link name="on_kol">
+    <visual><origin xyz="0.15497 -0.01426 -0.01697" rpy="-0.08721 0.00000 1.57080"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_006_horarm__.STL" scale="0.001 0.001 0.001"/></geometry><material name="turuncu"/></visual>
+    <visual><origin xyz="0.15495 -0.02322 -0.01677" rpy="-0.08721 0.00000 1.57080"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_006_horarm_plate.STL" scale="0.001 0.001 0.001"/></geometry><material name="turuncu"/></visual>
+  </link>
+  <joint name="on_kol_eklem" type="revolute"><parent link="ust_kol"/><child link="on_kol"/><origin xyz="0.13510 0.00000 0.00000"/><axis xyz="0 -1 0"/><limit lower="-6.3" upper="6.3" effort="1" velocity="1"/></joint>
+  <link name="pasif_cubuk">
+    <visual><origin xyz="-0.00760 -0.00275 -0.02020" rpy="1.57079 -1.57079 -3.14159"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_005_link135angled.STL" scale="0.001 0.001 0.001"/></geometry><material name="turuncu"/></visual>
+  </link>
+  <joint name="pasif_cubuk_eklem" type="revolute"><parent link="donen_taban"/><child link="pasif_cubuk"/><origin xyz="-0.03790 -0.02400 0.11220"/><axis xyz="0 -1 0"/><limit lower="-6.3" upper="6.3" effort="1" velocity="1"/></joint>
+  <link name="ucgen">
+    <visual><origin xyz="0.02950 0.01031 0.03112" rpy="-1.57080 0.59833 -3.14159"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_007_trialink.STL" scale="0.001 0.001 0.001"/></geometry><material name="turuncu"/></visual>
+  </link>
+  <joint name="ucgen_eklem" type="revolute"><parent link="ust_kol"/><child link="ucgen"/><origin xyz="0.13510 -0.02400 0.00000"/><axis xyz="0 -1 0"/><limit lower="-6.3" upper="6.3" effort="1" velocity="1"/></joint>
+  <link name="ust_cubuk">
+    <visual><origin xyz="-0.00660 -0.00525 -0.00660" rpy="1.57079 -1.57079 -3.14159"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_008_link147_new.STL" scale="0.001 0.001 0.001"/></geometry><material name="turuncu"/></visual>
+  </link>
+  <joint name="ust_cubuk_eklem" type="revolute"><parent link="ucgen"/><child link="ust_cubuk"/><origin xyz="-0.01567 0.02400 -0.03999"/><axis xyz="0 -1 0"/><limit lower="-6.3" upper="6.3" effort="1" velocity="1"/></joint>
+  <link name="tabla">
+    <visual><origin xyz="0.01707 0.01130 -0.03079" rpy="0.00000 -0.86444 3.14159"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_009_trialinkfront.STL" scale="0.001 0.001 0.001"/></geometry><material name="turuncu"/></visual>
+    <visual><origin xyz="-0.02632 -0.01260 -0.01799" rpy="0.00000 0.86444 -0.00000"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_014_claw_base.STL" scale="0.001 0.001 0.001"/></geometry><material name="koyu"/></visual>
+  </link>
+  <joint name="tabla_eklem" type="revolute"><parent link="on_kol"/><child link="tabla"/><origin xyz="0.14700 0.00000 0.00000"/><axis xyz="0 -1 0"/><limit lower="-6.3" upper="6.3" effort="1" velocity="1"/></joint>
+  <link name="kiskac_ucu"/>
+  <joint name="kiskac_ucu_eklem" type="fixed"><parent link="tabla"/><child link="kiskac_ucu"/><origin xyz="0.05645 0.00000 -0.06620"/></joint>
+</robot>
