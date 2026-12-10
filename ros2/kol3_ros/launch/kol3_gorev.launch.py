@@ -18,7 +18,9 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument("arayuz", default_value="true"),   # false: RViz/rqt açılmaz (test için)
-        ekle("kol3_gazebo.launch.py", {"dunya": "kol_dunya_10c.sdf", "arayuz": "false"}),
+        # gazebo:=false -> Gazebo penceresiz çalışır (WSL'de daha hafif); görev aynı şekilde işler
+        DeclareLaunchArgument("gazebo", default_value="true"),
+        ekle("kol3_gazebo.launch.py", {"dunya": "kol_dunya_10c.sdf", "arayuz": LaunchConfiguration("gazebo")}),
         ekle("kol3_rviz.launch.py", {"eklem_yayinci": "false", "arayuz": LaunchConfiguration("arayuz")}),
         Node(package="kol3_ros", executable="gorev_dugumu", output="screen"),
     ])
