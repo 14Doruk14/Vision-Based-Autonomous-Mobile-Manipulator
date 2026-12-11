@@ -8,10 +8,11 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    dunya = PathJoinSubstitution([get_package_share_directory("kol3_ros"), "worlds", "rover_dunya.sdf"])
+    dunya = PathJoinSubstitution([get_package_share_directory("kol3_ros"), "worlds", LaunchConfiguration("dunya")])
     arayuz = LaunchConfiguration("arayuz")
     return LaunchDescription([
         DeclareLaunchArgument("arayuz", default_value="true"),
+        DeclareLaunchArgument("dunya", default_value="rover_dunya.sdf"),
         ExecuteProcess(cmd=["gz", "sim", "-r", dunya], output="screen", condition=IfCondition(arayuz)),
         ExecuteProcess(cmd=["gz", "sim", "-s", "-r", dunya], output="screen", condition=UnlessCondition(arayuz)),
         Node(package="ros_gz_bridge", executable="parameter_bridge", output="screen",

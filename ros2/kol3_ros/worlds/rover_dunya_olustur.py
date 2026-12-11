@@ -16,7 +16,7 @@ KUPLER = [  # (ad, renk, x mm, y mm, kenar mm, dönme derece) - dünya koordinat
     ("kup4", "kirmizi", 1200, 100, 20, 60),
 ]
 RENK = {"kirmizi": "0.85 0.1 0.1 1", "mavi": "0.1 0.3 0.9 1", "gri": "0.55 0.55 0.55 1",
-        "koyu": "0.15 0.15 0.15 1", "zemin": "0.75 0.72 0.65 1"}
+        "koyu": "0.15 0.15 0.15 1", "zemin": "0.75 0.72 0.65 1", "beyaz": "0.95 0.95 0.95 1"}
 
 
 def m(v):
@@ -48,6 +48,23 @@ def kup(ad, renk, x, y, kenar, donme):
       </link>
     </model>"""
 
+def zemin_tahta():
+    """Yerde 8x8 satranç tahtası (1 mm kalın, sadece görünüm): rover kamerasının zemin homografisi için."""
+    k, n = r.ZEMIN_KARE_MM, r.ZEMIN_KARE_SAYISI
+    parcalar = []
+    for satir in range(n):                      # satır ileri (x)
+        for sutun in range(n):                  # sütun yanlara (y)
+            x = r.ZEMIN_TAHTA_X0 + (satir + 0.5) * k
+            y = r.ZEMIN_TAHTA_Y + (sutun + 0.5 - n / 2) * k
+            renk = "koyu" if (satir + sutun) % 2 == 0 else "beyaz"
+            parcalar.append(kutu_link(f"kare_{satir}_{sutun}", m(x), m(y), m(0.5), m(k), m(k), m(1),
+                                      renk, carpisma=False))
+    return f"""
+    <model name="zemin_tahta">
+      <static>true</static>
+      <link name="link">{''.join(parcalar)}
+      </link>
+    </model>"""
 
 def sepet():
     """Şasi üstünde açık kutu: taban + 4 kenar (2 mm duvar)."""
@@ -135,7 +152,9 @@ def rover():
     </model>"""
 
 
-def dunya():
+def dunya(kalibrasyon=False):
+    """kalibrasyon=True: küpler yerine yerde satranç tahtası (zemin homografisi için)."""
+    nesneler = zemin_tahta() if kalibrasyon else ''.join(kup(*k) for k in KUPLER)
     return f"""<?xml version="1.0" ?>
 <sdf version="1.8">
   <world name="rover_dunya">
@@ -158,14 +177,16 @@ def dunya():
         <collision name="c"><geometry><plane><normal>0 0 1</normal><size>6 6</size></plane></geometry></collision>
         <visual name="v"><geometry><plane><normal>0 0 1</normal><size>6 6</size></plane></geometry>{malzeme("zemin")}</visual>
       </link>
-    </model>{''.join(kup(*k) for k in KUPLER)}{rover()}
+    </model>{nesneler}{rover()}
   </world>
 </sdf>
 """
 
 
 if __name__ == "__main__":
-    yol = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rover_dunya.sdf")
-    with open(yol, "w", encoding="utf-8") as f:
-        f.write(dunya())
-    print(yol, "yazıldı")
+    klasor = os.path.dirname(os.path.abspath(__file__))
+    for ad, kalibrasyon in [("rover_dunya", False), ("rover_kalibrasyon", True)]:
+        yol = os.path.join(klasor, ad + ".sdf")
+        with open(yol, "w", encoding="utf-8") as f:
+            f.write(dunya(kalibrasyon))
+        print(yol, "yazıldı")

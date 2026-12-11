@@ -5,3 +5,4 @@ __pycache__/
 modeller/
 kayitlar/
 *.mp4
+cad/baski_mk2/**/*.STL

@@ -13,7 +13,31 @@ Plan: simulation first (kinematics -> URDF/RViz -> Gazebo table pick-and-place -
 | 2 | URDF + RViz with the MK2 STL parts (closed wrist chain solved in `urdf_eklem_acilari`) | done |
 | 3 | Gazebo pick-and-place on the table: camera finds 8/8 objects (< 0.2 mm), arm clears the board 8/8 | done |
 | 4a | Rover world: 2WD chassis 30 mm high, basket, camera mast, DiffDrive (`rover_gazebo.launch.py`) | done |
-| 4b-4d | Floor homography from the rover camera, approach controller, pick from the floor into the basket | next |
+| 4b | Floor homography from the rover camera (floor chessboard world `rover_kalibrasyon.sdf`) | in progress |
+| 4c | Approach controller: turn and drive until the object is inside the arm's floor band (**C++**, rclcpp) | |
+| 4d | Pick from the floor and place it in the right basket slot (cube / cylinder) | |
+| 4e | Gazebo room world: walls, scattered cubes and cylinders, central drop-off with two areas + ArUco marker | |
+| 4f | Exploration: coverage drive, object map in room coordinates (homography + odometry), ArUco origin | |
+| 4g | Planning: capacity-aware shortest route, compared with a greedy "nearest object" strategy | |
+| 4h | Collect, return, unload one by one at the drop-off (state machine) | |
+| 4i | YOLO (2 classes: cube, cylinder), auto-labelled Gazebo data + real photos, compared with the classic detector | |
+| 4j | YOLO inference node in **C++** on the Pi 5 | |
+| - | (if time allows) lidar + SLAM + Nav2, simulation first | |
+
+## Mission (planned)
+The rover first **explores** a bounded area (e.g. 2 x 2 m marked with tape) without picking anything:
+the central ArUco marker fixes the room origin, every detection is turned into room coordinates
+(floor homography + wheel odometry) and repeated detections are merged into one object map.
+It then **plans** the route: the cube and cylinder baskets have separate capacities, so the objects are split
+into trips to the drop-off and ordered for the shortest total distance (small enough for an exact search).
+While **collecting** it drives to each mapped object with odometry and refines the position with the camera
+on the final approach. Back at the drop-off it docks on the ArUco marker (which also resets the odometry drift)
+and the arm **unloads the objects one by one**, cubes to one area and cylinders to the other.
+
+Decisions: no lidar (camera + wheel encoders, optional IMU, ToF sensors for obstacles; lidar/SLAM only if time allows);
+the baskets have **fixed slots** (one object per slot) so the arm knows where every object sits when unloading;
+YOLO is needed because the tilted rover camera cannot tell cubes from cylinders by the top-view shape rule.
+Planned result: total distance and time of "explore + plan" vs "greedy nearest object" in the same room.
 
 ## Layout
 - `pi/kinematik_mk2.py` - MK2 kinematics (same interface as v2 `kinematik.py`: `ileri`, `tutma_noktasi`, `ters`, `ters_3b`, `tutma_noktasi_3b`)
@@ -37,3 +61,7 @@ a downward claw adapter (100 mm drop in the model, `KISKAC_DUSUS`) is needed; it
 
 On the table the MK2 (conservative joint limits, 100 mm claw drop) reaches the surface only in a ring 217-309 mm
 from its axis, so the board is placed at x 163-363 mm and the objects sit in that ring.
+
+## License
+Code: [MIT](LICENSE). The EEZYbotARM MK2 parts in `cad/mk2_stl/` (and meshes derived from them) are by daGHIZmo
+([Thingiverse 1454048](https://www.thingiverse.com/thing:1454048)) under **CC BY-NC-SA**, not MIT.

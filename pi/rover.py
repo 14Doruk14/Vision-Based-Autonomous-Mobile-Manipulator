@@ -16,3 +16,9 @@ SEPET_IC = (50.0, 70.0)               # iç ölçü x, y
 SEPET_YUKSEKLIK = 25.0                # kenar yüksekliği (şasi üstünden)
 KAMERA = (40.0, -100.0, 280.0)        # direğin tepesi: kolun yanında; sepetin üstünden x 263 bölgesini görür
 KAMERA_EGIM = 42.0                    # aşağı bakış (derece): görüş yerde ~x 190 (şasi ucu) .. ~730 mm
+
+# Adım 4b: zemin homografisi için yere konan satranç tahtası (sadece kalibrasyon dünyasında)
+ZEMIN_KARE_MM = 30.0
+ZEMIN_KARE_SAYISI = 8
+ZEMIN_TAHTA_X0 = 250.0                # kola yakın kenar: daha yakında sepet köşeyi kapatıyor
+ZEMIN_TAHTA_Y = -100.0                # tahtanın orta çizgisi = kameranın y'si (görüntünün ortasına düşsün)
