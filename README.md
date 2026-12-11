@@ -14,7 +14,7 @@ Plan: simulation first (kinematics -> URDF/RViz -> Gazebo table pick-and-place -
 | 3 | Gazebo pick-and-place on the table: camera finds 8/8 objects (< 0.2 mm), arm clears the board 8/8 | done |
 | 4a | Rover world: 2WD chassis 30 mm high, basket, camera mast, DiffDrive (`rover_gazebo.launch.py`) | done |
 | 4b | Floor homography from the rover camera (floor chessboard world `rover_kalibrasyon.sdf`): corners 0.05 mm, floor cubes 16-21 mm raw -> 1.5 mm with the height correction (`pi/adim4b_zemin.py`, `pi/adim4b_kupler.py`) | done |
-| 4c | Approach controller: turn and drive until the object is inside the arm's floor band (**C++**, rclcpp) | |
+| 4c | Approach controller: turn and drive until the object is inside the arm's floor band (**C++**, rclcpp) | ✅ stops 264 mm from the cube (target 263), −2.3° (true pose from Gazebo). Odometry is off by **43 mm** and 1.2° after a 0.3 m approach → re-anchor on an ArUco marker |
 | 4d | Pick from the floor and place it in the right basket slot (cube / cylinder) | |
 | 4e | Gazebo room world: walls, scattered cubes and cylinders, central drop-off with two areas + ArUco marker | |
 | 4f | Exploration: coverage drive, object map in room coordinates (homography + odometry), ArUco origin | |

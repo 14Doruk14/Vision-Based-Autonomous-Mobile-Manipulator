@@ -2,6 +2,7 @@
 RobotKol2 pi/gorev.py ile aynı akış; kinematik MK2, ölçüler sahne.py."""
 from kinematik_mk2 import ters_3b
 from sahne import KUTU, TAHTA_KALINLIK
+import rover as r
 
 Z_GUVENLI = 70.0                                              # nesnelerin üstünden geçiş yüksekliği
 Z_BIRAK = 60.0                                                # tepsinin üstünde bırakma yüksekliği
@@ -22,6 +23,22 @@ def ara_noktalar(nesne):
         ("birak", (kx, ky, Z_BIRAK), KISKAC_ACIK),
     ]
 
+def yerden_ara_noktalar(xy, h, sinif, yuva):
+    """Yerdeki nesneyi alıp sepetin yuvasına bırakmak için sıralı ara noktalar (kol tabanına göre mm)."""
+    x, y = xy
+    z_tut = h / 2 - r.SASI_YUKSEKLIK                          # yer, kol tabanından 30 mm aşağıda
+    yx, yy = r.yuvalar(sinif)[yuva]                           # yuva: 0 sol, 1 orta, 2 sağ
+    z_yuva = r.SEPET_YUKSEKLIK + h / 2 + 5                    # nesnenin altı, kenarın 5 mm üstünde
+    return [
+        ("ustune", (x, y, Z_GUVENLI), KISKAC_ACIK),
+        ("in", (x, y, z_tut), KISKAC_ACIK),
+        ("kapat", (x, y, z_tut), KISKAC_KAPALI),
+        ("kaldir", (x, y, Z_GUVENLI), KISKAC_KAPALI),
+        ("yuvaya", (yx, yy, Z_GUVENLI), KISKAC_KAPALI),
+        ("in_yuva", (yx, yy, z_yuva), KISKAC_KAPALI),
+        ("birak", (yx, yy, z_yuva), KISKAC_ACIK),
+        ("cik", (yx, yy, Z_GUVENLI), KISKAC_ACIK),
+    ]
 
 def acilara_cevir(noktalar):
     """Ara noktaları [(ad, (taban, ust, tahrik, kiskac))] listesine çevirir; biri bile ulaşılamıyorsa None."""

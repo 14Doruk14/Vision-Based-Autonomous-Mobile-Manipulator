@@ -24,8 +24,8 @@ Hız: simülasyon günde ~3 adım (çoğu önceki koddan uyarlama), donanım gü
 ## B. MK2 rover, hedef katman (RobotKolV3)
 | # | İş | Yer | Durum |
 |---|---|---|---|
-| B1 | 4b Zemin homografisi: P1–P2 dünya ✅, P3 köşeler + H ✅ (ort 0,05 mm), P4 küp hatası ⭐ | 💻 | 🟡 |
-| B2 | 4c Yaklaşma düğümü (**C++**, rclcpp) | 💻 | ⬜ |
+| B1 | 4b Zemin homografisi: köşe hatası ort 0,05 mm; küp konumu ham 16–21 mm → yükseklik düzeltmesiyle 1,5–1,6 mm ⭐ | 💻 | ✅ |
+| B2 | 4c Yaklaşma düğümü (**C++**, rclcpp) | 💻 | ✅ |
 | B3 | 4d Yerden alma, yuvalı sepet (2 bölme × 3 yuva), RViz'de rover + odom | 💻 | ⬜ |
 | B4 | 4e Oda dünyası: duvarlar, dağınık nesneler, 2 bırakma alanı + ArUco | 💻 | ⬜ |
 | B5 | 4f Keşif: tarama, nesne haritası, birleştirme, ArUco başlangıç noktası, ToF engel | 💻 | ⬜ |
