@@ -1,6 +1,6 @@
-# Vision-Guided Robot Arm v3 (EEZYbotARM MK2)
+# Vision-Based Autonomous Mobile Manipulator for Object Collection and Sorting
 
-Third version of the camera-guided robot arm project. v3 moves from the SG90-based EEZYbotARM MK1
+Third version of the camera-guided robot arm project (EEZYbotARM MK2 on a rover). v3 moves from the SG90-based EEZYbotARM MK1
 ([v2](https://github.com/14Doruk14/Vision-Guided-Robot-Arm-v2)) to the stronger **EEZYbotARM MK2**
 (3x MG996R + SG90 claw) so the arm can ride on a small rover, pick cubes from the floor and drop them in an on-board basket.
 
@@ -13,7 +13,7 @@ Plan: simulation first (kinematics -> URDF/RViz -> Gazebo table pick-and-place -
 | 2 | URDF + RViz with the MK2 STL parts (closed wrist chain solved in `urdf_eklem_acilari`) | done |
 | 3 | Gazebo pick-and-place on the table: camera finds 8/8 objects (< 0.2 mm), arm clears the board 8/8 | done |
 | 4a | Rover world: 2WD chassis 30 mm high, basket, camera mast, DiffDrive (`rover_gazebo.launch.py`) | done |
-| 4b | Floor homography from the rover camera (floor chessboard world `rover_kalibrasyon.sdf`) | in progress |
+| 4b | Floor homography from the rover camera (floor chessboard world `rover_kalibrasyon.sdf`): corners 0.05 mm, floor cubes 16-21 mm raw -> 1.5 mm with the height correction (`pi/adim4b_zemin.py`, `pi/adim4b_kupler.py`) | done |
 | 4c | Approach controller: turn and drive until the object is inside the arm's floor band (**C++**, rclcpp) | |
 | 4d | Pick from the floor and place it in the right basket slot (cube / cylinder) | |
 | 4e | Gazebo room world: walls, scattered cubes and cylinders, central drop-off with two areas + ArUco marker | |
