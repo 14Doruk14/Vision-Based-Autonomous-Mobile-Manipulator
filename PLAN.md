@@ -46,10 +46,8 @@ Lidar + SLAM + Nav2 (önce Gazebo) · AS5600 taban açı sensörü · humanoid s
 ## Takvim
 | Tarih | İş | Hedef |
 |---|---|---|
-| 11–13.12 💻 | B1, B2, B3, B4 | Rover sim'de yerdeki küpü alıp sepete koyuyor |
-| 14–20.12 🏠 kol haftası | A1–A8 (günde 1–1,5) | **MK1 gerçek kolda görev = asgari katman** |
-| 21–27.12 💻 | B5, B6, B7, B8, A9 | Sim'de tam görev (keşif → plan → toplama → boşaltma) + kıyas |
-| 28.12–03.01 💻 | B9, B10, A10 (sim kısmı), A11 | YOLO + C++ çıkarım, RL kıyası |
+| 12–16.12 💻 (en geç Per 17.12) | B3 bitir, B4–B10, A9, A10 (sim), A11: tüm sim işleri | Sim tarafı tamamen bitti |
+| 17/18.12 → 🏠 kol haftası | A1–A8 (günde 1–1,5) | **MK1 gerçek kolda görev = asgari katman** |
 | 04–20.01 🏠 | B11–B14 (günde 1–1,5), A10 gerçek | **20.01: taslak rover** |
 | Şubat–Nisan | B15, güvenilirlik, ölçümler, C | Gerçek görev + sonuçlar |
 | Mayıs | Rapor, video, sunum | Yeni özellik yok |

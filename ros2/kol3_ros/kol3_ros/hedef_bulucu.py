@@ -18,7 +18,7 @@ import rover as r  # noqa: E402
 import tespit as ts  # noqa: E402
 
 KUP_YARI = 10.0                     # lekenin ağırlık merkezi ~ küpün ortası (4b P4)
-
+SEPET_Z = r.SASI_YUKSEKLIK + 2 + KUP_YARI   # sepetteki küpün ortası yerden: şasi 30 + taban 2 + yarı 10 = 42 mm
 
 class HedefBulucu(Node):
     def __init__(self):
@@ -33,6 +33,9 @@ class HedefBulucu(Node):
         noktalar = []
         for n in ts.nesneleri_bul(ts.nesne_maskesi(goruntu), en_az_alan=100):
             ham = hg.piksel_mm(self.H, n["merkez"])
+            sepette = ts.yukseklik_duzelt(ham, SEPET_Z, r.KAMERA[:2], r.KAMERA[2])
+            if sepette[0] <= r.SASI_X[1]:       # 42 mm yüksekte sayınca şasinin üstüne düşüyor: sepetteki nesne
+                continue
             noktalar.append(ts.yukseklik_duzelt(ham, KUP_YARI, r.KAMERA[:2], r.KAMERA[2]))
         if not noktalar:
             return                              # görüşte nesne yok: hiçbir şey yayınlama

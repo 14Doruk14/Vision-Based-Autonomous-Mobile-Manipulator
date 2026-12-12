@@ -4,6 +4,7 @@
   <material name="turuncu"><color rgba="1.0 0.45 0.05 1"/></material>
   <material name="gri"><color rgba="0.55 0.55 0.55 1"/></material>
   <material name="koyu"><color rgba="0.2 0.2 0.2 1"/></material>
+  <material name="sepet"><color rgba="0.55 0.55 0.55 0.4"/></material>
   <link name="base_link">
     <visual><origin xyz="0.03400 0.04500 0.00000" rpy="0.00000 0.00000 3.14159"/><geometry><mesh filename="package://kol3_ros/meshes/EBAmk2_012_mainbase.STL" scale="0.001 0.001 0.001"/></geometry><material name="gri"/></visual>
   </link>

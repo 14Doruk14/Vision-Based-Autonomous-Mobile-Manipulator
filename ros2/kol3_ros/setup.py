@@ -29,6 +29,7 @@ setup(
             'goruntu_kaydet = kol3_ros.goruntu_kaydet:main',
             'gorev_dugumu = kol3_ros.gorev_dugumu:main',
             'hedef_bulucu = kol3_ros.hedef_bulucu:main',
+            'rover_gorev_dugumu = kol3_ros.rover_gorev_dugumu:main',
         ],
     },
 )

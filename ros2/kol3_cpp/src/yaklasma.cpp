@@ -7,6 +7,7 @@
 
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "geometry_msgs/msg/twist.hpp"
+#include "std_msgs/msg/bool.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 using namespace std::chrono_literals;
@@ -27,6 +28,8 @@ public:
         son_gorulme_ = now();
         goruldu_ = true;
       });
+    mesgul_abone_ = create_subscription<std_msgs::msg::Bool>(
+      "kol_mesgul", 10, [this](const std_msgs::msg::Bool & m) { mesgul_ = m.data; });
     zamanlayici_ = create_wall_timer(50ms, [this]() { adim(); });   // 20 Hz kontrol döngüsü
   }
 
@@ -34,6 +37,10 @@ private:
   void adim()
   {
     geometry_msgs::msg::Twist komut;               // tüm hızlar 0 ile başlar
+    if (mesgul_) {                                 // kol çalışıyor: ne ara ne yanaş, dur
+      hiz_->publish(komut);                        // komut hâlâ sıfır
+      return;
+    }
     if (!goruldu_ || (now() - son_gorulme_).seconds() > 0.5) {
       komut.angular.z = 0.3;                       // hedef yok: yerinde dönerek ara
       hiz_->publish(komut);
@@ -62,8 +69,10 @@ private:
   double x_ = 0.0, y_ = 0.0;
   bool goruldu_ = false, vardi_ = false;
   rclcpp::Time son_gorulme_;
+  bool mesgul_ = false;
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr hiz_;
   rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr abone_;
+  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr mesgul_abone_;
   rclcpp::TimerBase::SharedPtr zamanlayici_;
 };
 

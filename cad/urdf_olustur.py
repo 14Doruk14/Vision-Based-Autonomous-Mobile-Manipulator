@@ -14,10 +14,12 @@ import numpy as np
 BURASI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BURASI, "..", "pi"))
 import kinematik_mk2 as k          # noqa: E402
+import rover as rv                 # noqa: E402  (rover ölçüleri; 'r' adı aşağıda renk için kullanılıyor)
 from stl_yerlesim import PARCALAR, yerlesim   # noqa: E402
 
 PAKET = "kol3_ros"
 CIKTI = os.path.join(BURASI, "..", "ros2", PAKET, "urdf", "kol3.urdf")
+CIKTI_ROVER = os.path.join(BURASI, "..", "ros2", PAKET, "urdf", "kol3_rover.urdf")
 
 # Yan konumlar (m): kolun genişliğinde her çubuk hangi düzlemde (yaklaşık, sadece görüntü için)
 Y_TAHRIK = 0.028        # tahrik kolu + tahrik çubuğu (ana kolun karşı tarafı)
@@ -104,13 +106,40 @@ def kiskac_ucu():
     c, s = math.cos(-a76), math.sin(-a76)
     return (_mm(c * o[0] - s * o[1]), 0.0, _mm(s * o[0] + c * o[1]))
 
+def rover_gorselleri():
+    """Rover gövdesi basit şekillerle: (ad, geometri, (x, y, z) mm, rpy, renk). Ölçüler rover.py'den."""
+    x0, x1 = rv.SASI_X
+    h, kal = rv.SASI_YUKSEKLIK, rv.SASI_KALINLIK
+    (sx, sy), (ix, iy) = rv.SEPET, rv.SEPET_IC
+    kx, ky, kz = rv.KAMERA
 
-def urdf_yaz():
-    renk = {"turuncu": "1.0 0.45 0.05 1", "gri": "0.55 0.55 0.55 1", "koyu": "0.2 0.2 0.2 1"}
+    def kutu(a, b, c):
+        return f'<box size="{_mm(a):.4f} {_mm(b):.4f} {_mm(c):.4f}"/>'
+
+    teker = f'<cylinder radius="{_mm(rv.TEKER_YARICAP):.4f}" length="{_mm(rv.TEKER_GENISLIK):.4f}"/>'
+    return [
+        ("sasi", kutu(x1 - x0, rv.SASI_GENISLIK, kal), ((x0 + x1) / 2, 0, h - kal / 2), (0, 0, 0), "gri"),
+        ("sol_teker", teker, (rv.TEKER_X, rv.TEKER_ARALIK / 2, rv.TEKER_YARICAP), (math.pi / 2, 0, 0), "koyu"),
+        ("sag_teker", teker, (rv.TEKER_X, -rv.TEKER_ARALIK / 2, rv.TEKER_YARICAP), (math.pi / 2, 0, 0), "koyu"),
+        ("sepet", kutu(ix + 4, iy + 4, rv.SEPET_YUKSEKLIK), (sx, sy, h + rv.SEPET_YUKSEKLIK / 2), (0, 0, 0), "sepet"),
+        ("direk", kutu(12, 12, kz - h), (kx, ky, (h + kz) / 2), (0, 0, 0), "koyu"),
+    ]
+
+def urdf_yaz(rover=False):
+    renk = {"turuncu": "1.0 0.45 0.05 1", "gri": "0.55 0.55 0.55 1", "koyu": "0.2 0.2 0.2 1", "sepet": "0.55 0.55 0.55 0.4"}
     g = gorseller()
     out = ['<?xml version="1.0"?>', '<!-- urdf_olustur.py ÜRETTİ, elle değiştirme -->', '<robot name="robot_kol_v3">']
     for ad, rgba in renk.items():
         out.append(f'  <material name="{ad}"><color rgba="{rgba}"/></material>')
+    if rover:                                   # kök: rover (yerde, kol ekseninin altı); kol şasinin üstüne sabit
+        out.append('  <link name="rover">')
+        for ad, geo, (x, y, z), rpy, renk_adi in rover_gorselleri():
+            out.append(f'    <visual name="{ad}"><origin xyz="{_mm(x):.4f} {_mm(y):.4f} {_mm(z):.4f}" '
+                       f'rpy="{rpy[0]:.4f} {rpy[1]:.4f} {rpy[2]:.4f}"/>'
+                       f'<geometry>{geo}</geometry><material name="{renk_adi}"/></visual>')
+        out.append('  </link>')
+        out.append(f'  <joint name="rover_kol" type="fixed"><parent link="rover"/><child link="base_link"/>'
+                   f'<origin xyz="0 0 {_mm(rv.SASI_YUKSEKLIK):.4f}"/></joint>')
 
     def link(ad):
         out.append(f'  <link name="{ad}">')
@@ -137,10 +166,11 @@ def urdf_yaz():
     out.append(f'  <joint name="kiskac_ucu_eklem" type="fixed"><parent link="tabla"/><child link="kiskac_ucu"/>'
                f'<origin xyz="{m[0]:.5f} {m[1]:.5f} {m[2]:.5f}"/></joint>')
     out.append('</robot>')
-    os.makedirs(os.path.dirname(CIKTI), exist_ok=True)
-    with open(CIKTI, "w", encoding="utf-8") as f:
+    cikti = CIKTI_ROVER if rover else CIKTI
+    os.makedirs(os.path.dirname(cikti), exist_ok=True)
+    with open(cikti, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
-    return CIKTI
+    return cikti
 
 
 # ---------- önizleme: URDF ağacını kendimiz dolaşıp STL'leri yerleştiriyoruz ----------
@@ -211,6 +241,7 @@ def onizleme(duruslar, dosya):
 
 if __name__ == "__main__":
     print("yazıldı:", os.path.normpath(urdf_yaz()))
+    print("yazıldı:", os.path.normpath(urdf_yaz(rover=True)))
     duruslar = []
     for u in (60.0, 90.0, 115.0):
         lo, hi = k.on_kol_sinir(u)

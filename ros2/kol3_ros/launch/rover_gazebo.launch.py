@@ -19,6 +19,7 @@ def generate_launch_description():
              arguments=["/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock",
                         "/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist",
                         "/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry",
+                        "/gercek_konum@nav_msgs/msg/Odometry[gz.msgs.Odometry", 
                         "/rover_kamera@sensor_msgs/msg/Image[gz.msgs.Image",
                         "/world/rover_dunya/set_pose@ros_gz_interfaces/srv/SetEntityPose"]),
         Node(package="rqt_image_view", executable="rqt_image_view", arguments=["/rover_kamera"],

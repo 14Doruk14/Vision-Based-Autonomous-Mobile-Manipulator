@@ -149,6 +149,13 @@ def rover():
         <child_frame_id>rover</child_frame_id>
         <odom_publish_frequency>20</odom_publish_frequency>
       </plugin>
+      <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+        <odom_topic>gercek_konum</odom_topic>
+        <odom_frame>dunya</odom_frame>
+        <robot_base_frame>rover</robot_base_frame>
+        <dimensions>2</dimensions>
+        <odom_publish_frequency>20</odom_publish_frequency>
+      </plugin>
     </model>"""
 
 
