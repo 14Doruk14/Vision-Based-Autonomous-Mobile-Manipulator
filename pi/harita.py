@@ -1,0 +1,65 @@
+"""Robot Kol V3 adım 4f (B5) - keşif haritası: rover'ın gördüğünü oda koordinatına çevirme."""
+import numpy as np
+import cv2
+import homografi as hg
+import rover as r
+import tespit as ts
+
+NESNE_YARI = 10.0          # 20 mm nesnenin yarısı: lekenin ortası yerden ~10 mm yüksekte
+
+AYNI_NESNE_MM = 100.0      # iki görüş bundan yakınsa aynı nesne (en yakın iki nesne ~450 mm aralıklı)
+
+def haritaya_ekle(nesneler, xy):
+    """Yeni bir görüşü haritaya işle. nesneler: [{'xy': dizi, 'sayi': kaç kez görüldü}, ...]
+    Yakında nesne varsa onun yerini ortalamayla güncelle, yoksa yeni nesne ekle."""
+    xy = np.asarray(xy, dtype=float)
+    for n in nesneler:
+        if np.hypot(*(n["xy"] - xy)) < AYNI_NESNE_MM:
+            n["xy"] = (n["xy"] * n["sayi"] + xy) / (n["sayi"] + 1)     # yürüyen ortalama
+            n["sayi"] += 1
+            return
+    nesneler.append({"xy": xy, "sayi": 1})
+
+def teker_duzelt(odom_yeri, merkez=(r.TEKER_X, r.DONME_Y)):
+    """Gazebo odometrisi rover'ın DÖNME MERKEZİNİ izler; biz kol ekseninin (rover orijininin) yerini istiyoruz.
+    merkez: dönme merkezi, rover'a göre (x ileri, y sol) mm. Formül: orijin = odom + c - R(θ)·c"""
+    x, y, derece = odom_yeri
+    a = np.radians(derece)
+    cx, cy = merkez
+    return (x + cx - (cx * np.cos(a) - cy * np.sin(a)),
+            y + cy - (cx * np.sin(a) + cy * np.cos(a)),
+            derece)
+
+BIRAKMA_PAYI = 120.0       # bırakma alanının merkezine bundan yakın lekeler nesne değil (alan yarısı 65 mm)
+
+
+def birakmada(xy):
+    """Odaya göre (x, y) bir bırakma alanının üstünde mi? (renkli yamalar nesne sanılmasın)"""
+    return any(np.hypot(xy[0] - bx, xy[1] - by) < BIRAKMA_PAYI
+               for bx, by in (r.birakma_merkezi("kup"), r.birakma_merkezi("silindir")))
+
+def odaya_cevir(xy, rover_yeri):
+    """Rover'a göre bir nokta (x, y mm) -> odaya göre (x, y mm).
+    rover_yeri: (x mm, y mm, yön derece), rover_konumu'nun ya da odometrinin verdiği."""
+    rx, ry, derece = rover_yeri
+    teta = np.radians(derece)
+    c, s = np.cos(teta), np.sin(teta)
+    R = np.array([[c, -s], [s, c]])
+    return R @ np.asarray(xy, dtype=float) + [rx, ry]
+
+def kenara_degiyor(kontur, goruntu):
+    """Leke görüntünün kenarına değiyor mu? (nesnenin bir kısmı görüntü dışında: ortası yanlış olur)"""
+    x, y, w, h = cv2.boundingRect(kontur)                  # lekeyi saran dikdörtgen
+    yukseklik, genislik = goruntu.shape[:2]
+    return x <= 1 or y <= 1 or x + w >= genislik - 1 or y + h >= yukseklik - 1
+
+def gorulen_nesneler(goruntu, H, rover_yeri):
+    """Görüntüdeki her renkli leke -> odaya göre (x, y) mm. Liste döndürür."""
+    sonuc = []
+    for n in ts.nesneleri_bul(ts.nesne_maskesi(goruntu), en_az_alan=100):
+        if kenara_degiyor(n["kontur"], goruntu):
+                continue
+        xy = hg.piksel_mm(H, n["merkez"])                                # rover'a göre, ama yerde sanıyor
+        xy = ts.yukseklik_duzelt(xy, NESNE_YARI, r.KAMERA[:2], r.KAMERA[2])  # 10 mm yükseklik düzeltmesi
+        sonuc.append(odaya_cevir(xy, rover_yeri))                        # rover'a göre -> odaya göre
+    return sonuc

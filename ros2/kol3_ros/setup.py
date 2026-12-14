@@ -30,6 +30,8 @@ setup(
             'gorev_dugumu = kol3_ros.gorev_dugumu:main',
             'hedef_bulucu = kol3_ros.hedef_bulucu:main',
             'rover_gorev_dugumu = kol3_ros.rover_gorev_dugumu:main',
+            'odom_tf = kol3_ros.odom_tf:main',
+            'kesif_dugumu = kol3_ros.kesif_dugumu:main',
         ],
     },
 )

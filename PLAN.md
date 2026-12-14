@@ -26,8 +26,8 @@ Hız: simülasyon günde ~3 adım (çoğu önceki koddan uyarlama), donanım gü
 |---|---|---|---|
 | B1 | 4b Zemin homografisi: köşe hatası ort 0,05 mm; küp konumu ham 16–21 mm → yükseklik düzeltmesiyle 1,5–1,6 mm ⭐ | 💻 | ✅ |
 | B2 | 4c Yaklaşma düğümü (**C++**, rclcpp) | 💻 | ✅ |
-| B3 | 4d Yerden alma, yuvalı sepet (2 bölme × 3 yuva), RViz'de rover + odom | 💻 | ⬜ |
-| B4 | 4e Oda dünyası: duvarlar, dağınık nesneler, 2 bırakma alanı + ArUco | 💻 | ⬜ |
+| B3 | 4d Yerden alma, yuvalı sepet (2 bölme × 3 yuva), RViz'de rover + odom | 💻 | ✅ |
+| B4 | 4e Oda dünyası: 3×3 m oda, 5 küp + 5 silindir, 2 bırakma alanı (taban ±30°, r 263) + yerde ArUco (id 0, 120 mm, kameradan okundu) | 💻 | ✅ |
 | B5 | 4f Keşif: tarama, nesne haritası, birleştirme, ArUco başlangıç noktası, ToF engel | 💻 | ⬜ |
 | B6 | 4g Planlama: kapasiteli en kısa rota + açgözlü strateji | 💻 | ⬜ |
 | B7 | 4h Durum makinesi: al → yuva → dön → yanaş → tek tek boşalt | 💻 | ⬜ |
@@ -46,10 +46,11 @@ Lidar + SLAM + Nav2 (önce Gazebo) · AS5600 taban açı sensörü · humanoid s
 ## Takvim
 | Tarih | İş | Hedef |
 |---|---|---|
-| 12–16.12 💻 (en geç Per 17.12) | B3 bitir, B4–B10, A9, A10 (sim), A11: tüm sim işleri | Sim tarafı tamamen bitti |
+| 12–16.12 💻 (en geç Per 17.12) | B3–B8: rover görevi sim'de (keşif, plan, toplama, ölçüm) | Planlı vs açgözlü sonucu |
+| Kol haftası akşamları + 28.12 tamponu 💻 | B9–B10 (YOLO), A9, A10 (sim), A11 | Kalan sim işleri |
 | 17/18.12 → 🏠 kol haftası | A1–A8 (günde 1–1,5) | **MK1 gerçek kolda görev = asgari katman** |
 | 04–20.01 🏠 | B11–B14 (günde 1–1,5), A10 gerçek | **20.01: taslak rover** |
 | Şubat–Nisan | B15, güvenilirlik, ölçümler, C | Gerçek görev + sonuçlar |
 | Mayıs | Rapor, video, sunum | Yeni özellik yok |
 
-Not: B5, B6 ve B9 diğerlerinden büyük (her biri 1–2 gün); geride kalınırsa 28.12 haftası tampon.
+Not (14.12): kalan sim işleri ~30 parça, 17.12'ye sığmıyor -> B3–B8 öncelikli, YOLO/A9–A11 ertelendi. B5, B6 ve B9 diğerlerinden büyük (her biri 1–2 gün); geride kalınırsa 28.12 haftası tampon.

@@ -16,7 +16,7 @@ Plan: simulation first (kinematics -> URDF/RViz -> Gazebo table pick-and-place -
 | 4b | Floor homography from the rover camera (floor chessboard world `rover_kalibrasyon.sdf`): corners 0.05 mm, floor cubes 16-21 mm raw -> 1.5 mm with the height correction (`pi/adim4b_zemin.py`, `pi/adim4b_kupler.py`) | done |
 | 4c | Approach controller: turn and drive until the object is inside the arm's floor band (**C++**, rclcpp) | ✅ stops 264 mm from the cube (target 263), −2.3° (true pose from Gazebo). Odometry is off by **43 mm** and 1.2° after a 0.3 m approach → re-anchor on an ArUco marker |
 | 4d | Pick from the floor and place it in the right basket slot (cube / cylinder) | |
-| 4e | Gazebo room world: walls, scattered cubes and cylinders, central drop-off with two areas + ArUco marker | |
+| 4e | Gazebo room world: walls, scattered cubes and cylinders, central drop-off with two areas + ArUco marker | ✅ 3 × 3 m room, 5 cubes + 5 cylinders, two drop-off areas the arm reaches without driving (base ±30°, r 263 mm), floor ArUco (DICT_4X4_50 id 0, 120 mm) built from boxes and detected from the rover camera at the start/docking pose (`goruntuler/oda_kamera.png`) |
 | 4f | Exploration: coverage drive, object map in room coordinates (homography + odometry), ArUco origin | |
 | 4g | Planning: capacity-aware shortest route, compared with a greedy "nearest object" strategy | |
 | 4h | Collect, return, unload one by one at the drop-off (state machine) | |

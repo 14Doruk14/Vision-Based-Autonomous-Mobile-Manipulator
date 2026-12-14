@@ -21,8 +21,11 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("arayuz", default_value="true"),   # false: Gazebo/RViz/rqt penceresiz (test)
         ekle("rover_gazebo.launch.py", {"arayuz": arayuz}),
-        ekle("kol3_rviz.launch.py", {"eklem_yayinci": "false", "arayuz": arayuz}),
+        ekle("kol3_rviz.launch.py", {"eklem_yayinci": "false", "arayuz": arayuz,
+                                     "urdf": "kol3_rover.urdf", "sabit_cerceve": "odom"}),
         Node(package="kol3_ros", executable="hedef_bulucu", output="screen"),
+        Node(package="kol3_ros", executable="odom_tf"),
         Node(package="kol3_cpp", executable="yaklasma", output="screen"),
         Node(package="kol3_ros", executable="rover_gorev_dugumu", output="screen"),
+        
     ])

@@ -5,6 +5,7 @@
 import math
 import os
 import sys
+import cv2
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "pi"))
 import rover as r  # noqa: E402
@@ -15,9 +16,33 @@ KUPLER = [  # (ad, renk, x mm, y mm, kenar mm, dönme derece) - dünya koordinat
     ("kup3", "mavi", 450, -350, 20, 0),
     ("kup4", "kirmizi", 1200, 100, 20, 60),
 ]
+
+ODA_NESNELER = [  # (ad, şekil, renk, x mm, y mm, dönme derece) - 5 küp + 5 silindir, merkezden (x<500) uzak
+    ("kup_1", "kup", "kirmizi", 900, 700, 15),
+    ("kup_2", "kup", "mavi", 1600, -900, 40),
+    ("kup_3", "kup", "kirmizi", 2100, 300, 0),
+    ("kup_4", "kup", "mavi", 1300, -200, 70),
+    ("kup_5", "kup", "kirmizi", 600, -1100, 30),
+    ("sil_1", "silindir", "mavi", 1100, 1100, 0),
+    ("sil_2", "silindir", "kirmizi", 1900, -300, 0),
+    ("sil_3", "silindir", "mavi", 700, -600, 0),
+    ("sil_4", "silindir", "kirmizi", 2200, 1100, 0),
+    ("sil_5", "silindir", "mavi", 1500, 500, 0),
+]
+
+NESNE_BOY = 20      # küp kenarı = silindir çapı = silindir yüksekliği (aynı kıskaç açıklığı)
+
+
+def oda_nesnesi(ad, sekil, renk, x, y, donme):
+    if sekil == "kup":
+        return kup(ad, renk, x, y, NESNE_BOY, donme)
+    return silindir(ad, renk, x, y, NESNE_BOY, NESNE_BOY)
 RENK = {"kirmizi": "0.85 0.1 0.1 1", "mavi": "0.1 0.3 0.9 1", "gri": "0.55 0.55 0.55 1",
         "koyu": "0.15 0.15 0.15 1", "zemin": "0.75 0.72 0.65 1", "beyaz": "0.95 0.95 0.95 1"}
-
+ODA_X = (-500, 2500)        # mm, dünya koordinatı: rover başta (0, 0)'da, merkez/bırakma alanı arkasında
+ODA_Y = (-1500, 1500)       # 3 m x 3 m oda
+DUVAR_KALINLIK = 20
+DUVAR_YUKSEKLIK = 300
 
 def m(v):
     return v / 1000.0
@@ -48,6 +73,19 @@ def kup(ad, renk, x, y, kenar, donme):
       </link>
     </model>"""
 
+def silindir(ad, renk, x, y, cap, yukseklik):
+    """Yerde dik duran silindir (statik, set_pose ile taşınır - küpler gibi)."""
+    geo = f"<cylinder><radius>{m(cap) / 2:.4f}</radius><length>{m(yukseklik):.4f}</length></cylinder>"
+    return f"""
+    <model name="{ad}">
+      <static>true</static>
+      <pose>{m(x):.4f} {m(y):.4f} {m(yukseklik) / 2:.4f} 0 0 0</pose>
+      <link name="link">
+        <visual name="gorunum"><geometry>{geo}</geometry>{malzeme(renk)}</visual>
+        <collision name="carpisma"><geometry>{geo}</geometry></collision>
+      </link>
+    </model>"""
+
 def zemin_tahta():
     """Yerde 8x8 satranç tahtası (1 mm kalın, sadece görünüm): rover kamerasının zemin homografisi için."""
     k, n = r.ZEMIN_KARE_MM, r.ZEMIN_KARE_SAYISI
@@ -61,6 +99,65 @@ def zemin_tahta():
                                       renk, carpisma=False))
     return f"""
     <model name="zemin_tahta">
+      <static>true</static>
+      <link name="link">{''.join(parcalar)}
+      </link>
+    </model>"""
+
+def aruco_isaret():
+    """Yerde ArUco işareti (DICT_4X4_50): beyaz plaka + siyah hücre kutuları (doku dosyası gerekmez)."""
+    sozluk = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+    n = 6                                                      # 4x4 bit + her yanda 1 çerçeve hücresi
+    bitler = cv2.aruco.generateImageMarker(sozluk, r.ARUCO_ID, n)  # n x n piksel, 0 = siyah
+    k = r.ARUCO_KENAR / n                                      # bir hücrenin kenarı (20 mm)
+    cx, cy = r.ARUCO_MERKEZ
+    plaka = r.ARUCO_KENAR + 2 * k                              # çevresinde 1 hücrelik beyaz boşluk
+    parcalar = [kutu_link("beyaz", m(cx), m(cy), m(0.5), m(plaka), m(plaka), m(1), "beyaz", carpisma=False)]
+    for s in range(n):                  # görüntü satırı: üst (s=0) = rover'dan en uzak (+x)
+        for c in range(n):              # görüntü sütunu: sol (c=0) = rover'ın solu (+y)
+            if bitler[s, c] == 0:
+                x = cx + (n / 2 - s - 0.5) * k
+                y = cy + (n / 2 - c - 0.5) * k
+                parcalar.append(kutu_link(f"siyah_{s}_{c}", m(x), m(y), m(1), m(k), m(k), m(1),
+                                          "koyu", carpisma=False))
+    return f"""
+    <model name="aruco">
+      <static>true</static>
+      <link name="link">{''.join(parcalar)}
+      </link>
+    </model>"""
+
+def birakma_alanlari():
+    """Yerde iki ince renkli yama: küp alanı (+30°) ve silindir alanı (-30°), sadece görünüm."""
+    parcalar = []
+    for sinif, renk in [("kup", "kirmizi"), ("silindir", "mavi")]:
+        x, y = r.birakma_merkezi(sinif)
+        boy, en = r.BIRAKMA_ALAN                     # radyal x teğet (mm)
+        aci = math.radians(r.BIRAKMA_ACI[sinif])
+        parcalar.append(
+            f'<visual name="alan_{sinif}"><pose>{m(x):.4f} {m(y):.4f} 0.0005 0 0 {aci:.4f}</pose>'
+            f'<geometry><box><size>{m(boy):.4f} {m(en):.4f} 0.001</size></box></geometry>'
+            f'{malzeme(renk)}</visual>')
+    return f"""
+    <model name="birakma_alanlari">
+      <static>true</static>
+      <link name="link">{''.join(parcalar)}
+      </link>
+    </model>"""
+
+def duvarlar():
+    """Odanın 4 duvarı: tek statik model, iç kenarları ODA_X/ODA_Y'ye denk gelir."""
+    (x0, x1), (y0, y1), d, h = ODA_X, ODA_Y, DUVAR_KALINLIK, DUVAR_YUKSEKLIK
+    ox, oy = (x0 + x1) / 2, (y0 + y1) / 2          # oda ortası
+    ux, uy = x1 - x0 + 2 * d, y1 - y0 + 2 * d      # köşeleri kapatmak için dış uzunluk
+    parcalar = [
+        kutu_link("duvar_on", m(x1 + d / 2), m(oy), m(h / 2), m(d), m(uy), m(h), "beyaz"),
+        kutu_link("duvar_arka", m(x0 - d / 2), m(oy), m(h / 2), m(d), m(uy), m(h), "beyaz"),
+        kutu_link("duvar_sol", m(ox), m(y1 + d / 2), m(h / 2), m(ux), m(d), m(h), "beyaz"),
+        kutu_link("duvar_sag", m(ox), m(y0 - d / 2), m(h / 2), m(ux), m(d), m(h), "beyaz"),
+    ]
+    return f"""
+    <model name="duvarlar">
       <static>true</static>
       <link name="link">{''.join(parcalar)}
       </link>
@@ -159,9 +256,15 @@ def rover():
     </model>"""
 
 
-def dunya(kalibrasyon=False):
-    """kalibrasyon=True: küpler yerine yerde satranç tahtası (zemin homografisi için)."""
-    nesneler = zemin_tahta() if kalibrasyon else ''.join(kup(*k) for k in KUPLER)
+def dunya(tur="kupler"):
+    """tur: 'kupler' (4b-4d deneme), 'kalibrasyon' (yerde satranç tahtası), 'oda' (4e görev odası)."""
+    if tur == "kalibrasyon":
+        nesneler = zemin_tahta()
+    elif tur == "oda":
+        nesneler = (duvarlar() + ''.join(oda_nesnesi(*n) for n in ODA_NESNELER)
+                    + birakma_alanlari() + aruco_isaret())
+    else:
+        nesneler = ''.join(kup(*k) for k in KUPLER)
     return f"""<?xml version="1.0" ?>
 <sdf version="1.8">
   <world name="rover_dunya">
@@ -192,8 +295,7 @@ def dunya(kalibrasyon=False):
 
 if __name__ == "__main__":
     klasor = os.path.dirname(os.path.abspath(__file__))
-    for ad, kalibrasyon in [("rover_dunya", False), ("rover_kalibrasyon", True)]:
-        yol = os.path.join(klasor, ad + ".sdf")
-        with open(yol, "w", encoding="utf-8") as f:
-            f.write(dunya(kalibrasyon))
-        print(yol, "yazıldı")
+    for ad, tur in [("rover_dunya", "kupler"), ("rover_kalibrasyon", "kalibrasyon"), ("rover_oda", "oda")]:
+        with open(os.path.join(klasor, ad + ".sdf"), "w", encoding="utf-8") as f:
+            f.write(dunya(tur))
+        print(os.path.join(klasor, ad + ".sdf"), "yazıldı")

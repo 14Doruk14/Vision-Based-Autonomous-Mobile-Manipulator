@@ -1,0 +1,156 @@
+"""Robot Kol V3 adım 4f (B5): keşif turu - duraklarda 360° bak, nesne haritası çıkar (simülasyon)."""
+import math
+import os
+import sys
+import threading
+import time
+
+import numpy as np
+import rclpy
+from cv_bridge import CvBridge
+from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from sensor_msgs.msg import Image
+
+_KOK = os.path.normpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", ".."))
+sys.path.insert(0, os.path.join(_KOK, "pi"))
+import harita  # noqa: E402
+import aruco  # noqa: E402
+import homografi as hg  # noqa: E402
+H = np.load(os.path.join(_KOK, "pi", "zemin_H.npy"))             # zemin homografisi (B1)
+
+DURAKLAR = [(1500, -500), (2000, 700), (1500, 900), (300, -700)]   # mm, oda; nesnelere >=221 mm uzak rota
+BAKIS_ADIM = 30                                                     # her durakta kaç derecede bir bak
+
+
+def yer_oku(msg):
+    """Odometry mesajı -> (x mm, y mm, yön derece)."""
+    p, q = msg.pose.pose.position, msg.pose.pose.orientation
+    return (p.x * 1000.0, p.y * 1000.0, math.degrees(2 * math.atan2(q.z, q.w)))
+
+def aci_farki(hedef, simdi):
+    """hedef - simdi, en kısa yoldan: -180..180 derece (350° ile 10° arası fark 20°, 340° değil)."""
+    return (hedef - simdi + 180) % 360 - 180
+
+class Kesif(Node):
+    def __init__(self):
+        super().__init__("kesif")
+        self.yer = None                  # odometriden (aks düzeltmeli): x mm, y mm, yön derece
+        self.gercek = None               # SADECE ölçüm için: Gazebo'nun bildiği gerçek yer
+        self.goruntu = None
+        self.goruntu_zamani = 0.0
+        self.kopru = CvBridge()
+        self.nesneler = []               # harita: [{'xy', 'sayi'}, ...]
+        self.create_subscription(Odometry, "odom", self.odom_geldi, 10)
+        self.create_subscription(Odometry, "gercek_konum", self.gercek_geldi, 10)
+        self.create_subscription(Image, "rover_kamera", self.kamera_geldi, 1)
+        self.hiz = self.create_publisher(Twist, "cmd_vel", 10)
+        threading.Thread(target=self.kesif, daemon=True).start()
+
+    def odom_geldi(self, msg):
+        self.yer = harita.teker_duzelt(yer_oku(msg))
+
+    def gercek_geldi(self, msg):
+        self.gercek = yer_oku(msg)
+
+    def kamera_geldi(self, msg):
+        self.goruntu = self.kopru.imgmsg_to_cv2(msg, desired_encoding="bgr8")
+        self.goruntu_zamani = time.time()
+
+    def sur(self, v, w):
+        """İleri hız v (m/s), dönme hızı w (rad/s)."""
+        t = Twist()
+        t.linear.x, t.angular.z = float(v), float(w)
+        self.hiz.publish(t)
+
+    def don(self, hedef_derece):
+        """Yerinde hedef yöne dön (P kontrolü: fark büyükse hızlı, küçükse yavaş)."""
+        while rclpy.ok():
+            fark = aci_farki(hedef_derece, self.yer[2])
+            if abs(fark) < 1.0:                               # 1 dereceden yakın: yeter
+                break
+            w = max(min(math.radians(fark) * 2.0, 0.6), -0.6)   # en fazla 0.6 rad/s (~34°/s)
+            if abs(w) < 0.08:
+                w = math.copysign(0.08, w)                    # çok yavaşta tekerler dönmez: en az 0.08
+            self.sur(0.0, w)
+            time.sleep(0.05)                                  # 20 Hz
+        self.sur(0.0, 0.0)
+
+    def git(self, x, y):
+        """Odada (x, y) mm noktasına git: önce yüzünü dön, sonra yönü düzelterek sür."""
+        self.don(math.degrees(math.atan2(y - self.yer[1], x - self.yer[0])))
+        while rclpy.ok():
+            dx, dy = x - self.yer[0], y - self.yer[1]
+            mesafe = math.hypot(dx, dy)
+            if mesafe < 20:                                   # 2 cm yakın: vardık
+                break
+            fark = aci_farki(math.degrees(math.atan2(dy, dx)), self.yer[2])
+            if abs(fark) > 60:                                # hedefi geçtik (arkamızda kaldı): dur
+                break
+            v = min(max(mesafe / 1000 * 0.5, 0.05), 0.15)      # uzakta 0.15 m/s, yaklaşınca yavaşla
+            self.sur(v, math.radians(fark) * 1.5)
+            time.sleep(0.05)
+        self.sur(0.0, 0.0)
+
+    def taze_goruntu(self):
+        """Durduktan SONRA gelen görüntü: dönerken çekilmiş eski kare yanlış yere yazdırır."""
+        dur = time.time()
+        while self.goruntu_zamani < dur + 0.3:
+            time.sleep(0.05)
+        return self.goruntu
+
+    def bak(self):
+        """Yerinde 360° dön; her BAKIS_ADIM derecede dur, görüleni haritaya işle."""
+        for i in range(360 // BAKIS_ADIM):
+            self.don(i * BAKIS_ADIM)
+            time.sleep(0.3)                                   # rover tam dursun
+            for xy in harita.gorulen_nesneler(self.taze_goruntu(), H, self.yer):
+                if not harita.birakmada(xy):
+                    harita.haritaya_ekle(self.nesneler, xy)
+
+    def yer_hatasi(self, ad):
+        """Odometrinin bildiği yer ile Gazebo'nun gerçek yeri arasındaki fark (SADECE simülasyonda ölçülebilir)."""
+        mesafe = math.hypot(self.yer[0] - self.gercek[0], self.yer[1] - self.gercek[1])
+        aci = aci_farki(self.yer[2], self.gercek[2])
+        self.get_logger().info(f"{ad}: odometri hatası {mesafe:.1f} mm, {aci:.2f}°")
+
+    def aruco_kontrol(self):
+        """Başlangıçta yerdeki işarete bakıp yeri kameradan ölç; odometri ve gerçekle karşılaştır."""
+        koseler = aruco.aruco_bul(self.taze_goruntu())
+        if koseler is None:
+            self.get_logger().warn("ArUco görünmüyor!")
+            return
+        yer = aruco.rover_konumu(hg.piksel_mm(H, koseler), aruco.gercek_koseler())
+        self.get_logger().info(f"ArUco: {np.round(yer, 1)}  odometri: {np.round(self.yer, 1)}  "
+                               f"gerçek: {np.round(self.gercek, 1)}")
+        
+    def kesif(self):
+        while self.yer is None or self.goruntu is None or self.gercek is None:
+            time.sleep(0.1)
+        self.get_logger().info(f"Hazır. odom {np.round(self.yer, 1)}  gerçek {np.round(self.gercek, 1)}")
+        t0 = time.time()
+        for x, y in DURAKLAR:
+            self.git(x, y)
+            self.yer_hatasi(f"Durak ({x}, {y})")
+            self.bak()
+            self.get_logger().info(f"Durak ({x}, {y}) bitti, haritada {len(self.nesneler)} nesne")
+        self.git(0, 0)                                        # başlangıca (ArUco'nun önüne) dön
+        self.don(0)
+        self.aruco_kontrol()
+        self.get_logger().info(f"BİTTİ: {time.time() - t0:.0f} s, {len(self.nesneler)} nesne")
+        for n in self.nesneler:
+            self.get_logger().info(f"  {np.round(n['xy'])}  {n['sayi']} kez görüldü")
+def main():
+    rclpy.init()
+    dugum = Kesif()
+    try:
+        rclpy.spin(dugum)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        if rclpy.ok():
+            dugum.sur(0.0, 0.0)          # ROS hâlâ açıksa rover'ı durdur (Ctrl+C'de zaten kapanmış olabilir)
+        dugum.destroy_node()
+        rclpy.try_shutdown()
