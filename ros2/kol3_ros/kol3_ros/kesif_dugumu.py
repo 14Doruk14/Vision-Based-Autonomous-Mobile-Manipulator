@@ -19,6 +19,8 @@ sys.path.insert(0, os.path.join(_KOK, "pi"))
 import harita  # noqa: E402
 import aruco  # noqa: E402
 import homografi as hg  # noqa: E402
+sys.path.insert(0, os.path.join(_KOK, "ros2", "kol3_ros", "worlds"))
+from rover_dunya_olustur import ODA_NESNELER  # noqa: E402  (SADECE simülasyon: ölçüm için gerçek yerler)
 H = np.load(os.path.join(_KOK, "pi", "zemin_H.npy"))             # zemin homografisi (B1)
 
 DURAKLAR = [(1500, -500), (2000, 700), (1500, 900), (300, -700)]   # mm, oda; nesnelere >=221 mm uzak rota
@@ -125,7 +127,31 @@ class Kesif(Node):
         yer = aruco.rover_konumu(hg.piksel_mm(H, koseler), aruco.gercek_koseler())
         self.get_logger().info(f"ArUco: {np.round(yer, 1)}  odometri: {np.round(self.yer, 1)}  "
                                f"gerçek: {np.round(self.gercek, 1)}")
-        
+
+    def haritayi_olc(self):
+        """Haritadaki her nesneyi en yakın gerçek nesneyle eşle, hatayı yaz, CSV'ye kaydet (SADECE simülasyon)."""
+        satirlar = []
+        for n in self.nesneler:
+            bx, by = n["xy"]
+            ad, _, _, gx, gy, _ = min(ODA_NESNELER, key=lambda g: math.hypot(g[3] - bx, g[4] - by))
+            hata = math.hypot(gx - bx, gy - by)
+            satirlar.append((ad, bx, by, gx, gy, hata, n["sayi"]))
+            self.get_logger().info(f"  {ad:6s} bulunan ({bx:.0f}, {by:.0f})  gerçek ({gx}, {gy})  "
+                                   f"hata {hata:.1f} mm  {n['sayi']} kez")
+        bulunan = {s[0] for s in satirlar}
+        eksik = [g[0] for g in ODA_NESNELER if g[0] not in bulunan]
+        hatalar = [s[5] for s in satirlar]
+        self.get_logger().info(f"ÖZET: {len(bulunan)}/{len(ODA_NESNELER)} bulundu, eksik {eksik}, "
+                               f"fazla {len(satirlar) - len(bulunan)}, ortalama hata {np.mean(hatalar):.1f} mm, "
+                               f"en büyük {max(hatalar):.1f} mm")
+        dosya = os.path.join(_KOK, "olcumler", time.strftime("kesif_%Y%m%d_%H%M%S.csv"))
+        os.makedirs(os.path.dirname(dosya), exist_ok=True)
+        with open(dosya, "w", encoding="utf-8") as f:
+            f.write("ad,bulunan_x,bulunan_y,gercek_x,gercek_y,hata_mm,gorulme\n")
+            for s in satirlar:
+                f.write("%s,%.1f,%.1f,%d,%d,%.1f,%d\n" % s)
+        self.get_logger().info(f"Kaydedildi: {dosya}")
+    
     def kesif(self):
         while self.yer is None or self.goruntu is None or self.gercek is None:
             time.sleep(0.1)
@@ -140,8 +166,7 @@ class Kesif(Node):
         self.don(0)
         self.aruco_kontrol()
         self.get_logger().info(f"BİTTİ: {time.time() - t0:.0f} s, {len(self.nesneler)} nesne")
-        for n in self.nesneler:
-            self.get_logger().info(f"  {np.round(n['xy'])}  {n['sayi']} kez görüldü")
+        self.haritayi_olc()
 def main():
     rclpy.init()
     dugum = Kesif()

@@ -28,8 +28,8 @@ Hız: simülasyon günde ~3 adım (çoğu önceki koddan uyarlama), donanım gü
 | B2 | 4c Yaklaşma düğümü (**C++**, rclcpp) | 💻 | ✅ |
 | B3 | 4d Yerden alma, yuvalı sepet (2 bölme × 3 yuva), RViz'de rover + odom | 💻 | ✅ |
 | B4 | 4e Oda dünyası: 3×3 m oda, 5 küp + 5 silindir, 2 bırakma alanı (taban ±30°, r 263) + yerde ArUco (id 0, 120 mm, kameradan okundu) | 💻 | ✅ |
-| B5 | 4f Keşif: tarama, nesne haritası, birleştirme, ArUco başlangıç noktası, ToF engel | 💻 | ⬜ |
-| B6 | 4g Planlama: kapasiteli en kısa rota + açgözlü strateji | 💻 | ⬜ |
+| B5 | 4f Keşif: 4 durak × 12 bakış, 217 s, **10/10 nesne, ort. hata 1,3 mm** (en büyük 1,7); ArUco yer 0,2–1,7 mm; dönme merkezi (60, 13) bulgusu (önce ort. 15 mm). Engel → B7 | 💻 | ✅ |
+| B6 | 4g Planlama: kapasiteli en kısa rota (alt küme DP + tur içi permütasyon) vs açgözlü: oda 10 nesne **10,75 m vs 11,65 m (%7,7)**, plan 0,2 s; `pi/plan.py`, `pi/adim4g_plan.py`, `goruntuler/plan_kiyas.png` | 💻 | ✅ |
 | B7 | 4h Durum makinesi: al → yuva → dön → yanaş → tek tek boşalt | 💻 | ⬜ |
 | B8 | Ölçüm: planlı vs açgözlü (yol, süre, başarı) ⭐ | 💻 | ⬜ |
 | B9 | 4i YOLO 2 sınıf, Gazebo otomatik etiket, klasikle kıyas ⭐ | 💻 | ⬜ |
