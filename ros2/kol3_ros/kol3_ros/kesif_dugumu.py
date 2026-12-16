@@ -37,8 +37,8 @@ def aci_farki(hedef, simdi):
     return (hedef - simdi + 180) % 360 - 180
 
 class Kesif(Node):
-    def __init__(self):
-        super().__init__("kesif")
+    def __init__(self, ad="kesif"):
+        super().__init__(ad)
         self.yer = None                  # odometriden (aks düzeltmeli): x mm, y mm, yön derece
         self.gercek = None               # SADECE ölçüm için: Gazebo'nun bildiği gerçek yer
         self.goruntu = None
@@ -49,7 +49,7 @@ class Kesif(Node):
         self.create_subscription(Odometry, "gercek_konum", self.gercek_geldi, 10)
         self.create_subscription(Image, "rover_kamera", self.kamera_geldi, 1)
         self.hiz = self.create_publisher(Twist, "cmd_vel", 10)
-        threading.Thread(target=self.kesif, daemon=True).start()
+        
 
     def odom_geldi(self, msg):
         self.yer = harita.teker_duzelt(yer_oku(msg))
@@ -57,6 +57,14 @@ class Kesif(Node):
     def gercek_geldi(self, msg):
         self.gercek = yer_oku(msg)
 
+    def baslat(self):
+        """İş parçacığını başlat. __init__'te değil: alt sınıfın __init__'i bitmeden iş başlamasın."""
+        threading.Thread(target=self.calis, daemon=True).start()
+
+    def calis(self):
+        """İş parçacığının yaptığı iş. Keşif düğümünde sadece keşif; alt sınıf (Toplama) bunu değiştirir."""
+        self.kesif()
+        
     def kamera_geldi(self, msg):
         self.goruntu = self.kopru.imgmsg_to_cv2(msg, desired_encoding="bgr8")
         self.goruntu_zamani = time.time()
@@ -167,9 +175,11 @@ class Kesif(Node):
         self.aruco_kontrol()
         self.get_logger().info(f"BİTTİ: {time.time() - t0:.0f} s, {len(self.nesneler)} nesne")
         self.haritayi_olc()
-def main():
+
+def main(sinif=Kesif):
     rclpy.init()
-    dugum = Kesif()
+    dugum = sinif()
+    dugum.baslat()
     try:
         rclpy.spin(dugum)
     except (KeyboardInterrupt, ExternalShutdownException):

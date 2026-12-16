@@ -89,6 +89,25 @@ Sepette 3 küp + 3 silindir yeri var. 10 nesne en az 2 turda toplanabilir. Soru 
 
 ---
 
+## 4. Durum makinesi: topla, dön, boşalt (B7)
+
+### Yapı
+`toplama_dugumu.py`, keşif düğümünden kalıtım alıyor (`Toplama(Kesif)`): sürüş, dönme, kamera ve odometri tekrar yazılmadı. Durumlar KEŞİF → PLAN → TOPLA → DÖN → BOŞALT; her durum fonksiyonu işini yapıp sıradaki durumun adını döndürüyor, tek bir sözlüklü döngü (`calis`) bunları yürütüyor. Neden: geçişler tek yerde; yeni durum ya da ölçüm (süre, yol) tek yere ekleniyor.
+
+### Bulgular ve kararlar (sırayla)
+- **Yaklaşma + kamerayla ince ayar:** Rover nesnenin 263 mm önünde duruyor (yerden alma bandı 232–295'in ortası); kamera nesneyi rover'a göre gördüğü için düzeltme odometri hatasından etkilenmiyor. Sonuç: nesne (263, 0) ± 5 mm.
+- **ArUco ile odometri sıfırlama:** Odometri ham haliyle saklanıyor, üstüne bir düzeltme dönüşümü (açı + kaydırma) uygulanıyor; her depo dönüşünde ArUco'dan yeniden hesaplanıyor. Yapay 52–73 mm / 2° kayma → 0,6–1,4 mm. Sadece konumu eşitlemek yetmezdi: açı hatası kalırsa 2 m'de 87 mm yan hata yeniden birikir.
+- **Dönme merkezli yanaşma:** Yerinde dönüşte kol ekseni değil dönme merkezi (60, 13) sabit kalıyor; eski yöntem (0,0'a git, dön) kol eksenini 100–140 mm geride bırakıyordu. Rover, dönünce kol ekseni (0,0)'a gelecek noktaya sürülüyor; depoda 0,7–4 mm.
+- **Sepet tabanı 15 mm:** Ters kinematik taraması: kol 183 mm'de en az z 16, 153 mm'de z 23'e inebiliyor; tabanda (z 12) duran nesne alınamıyordu. Taban 15 mm (nesne ortası 25 mm) ile 6 yuva × 5 bırakma yeri = 30 yolun hepsi erişilebilir.
+- **Bırakma:** Alan odada sabit; hedef, rover'ın gerçek duruşuna göre yeniden hesaplanıyor. Konma sapması 0,1–0,9 mm.
+- **Depo koridoru:** Düz çıkışta rover (±128 mm şerit) yere konmuş nesnelere çarpıyordu (2. turda odometri 35–61 mm kaydı). Depoya hep arkadan, x ekseni boyunca giriliyor. İlk denemede (x = −300) dönüşte duvara çarpıldı: 180° yönle gelince dönme merkezi 61 mm geride kalıyor ve şasi köşesi merkezden 180 mm savruluyor → x = −220.
+- **Hata durumları:** Nesne görünmezse geri çekil, bir kez daha dene, sonra atla; görev sürer. Testte kaybolan nesneyle 9/10.
+
+### Sonuç
+Tam görev (simülasyon): 10/10 nesne doğru alanda, ~410 s, alışlarda odometri hatası 0–2 mm, depoda 2–3 mm, konma 0,1–0,3 mm.
+
+---
+
 ## Olası jüri soruları (kısa cevaplarla)
 Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 
@@ -102,9 +121,17 @@ Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 | Planlamanın faydası ne kadar? | Oda: %7,7; rastgele odalarda ort. %12, en fazla %26 (B8'de sistematik). Fayda, nesneler dağınık olunca artıyor. |
 | Uzaklığı düz çizgiyle hesaplamak gerçekçi mi? | Engelsiz odada evet; engel eklenince gerçek yol uzar. Sınır olarak belirtiliyor. |
 | Neden MK2, neden 6 serbestlik dereceli kol değil? | Paralelkenar ağırlığı tabana taşıyor, ucuz servolarla yeterli tork; kıskaç açısı sabit kaldığı için yerden alma basit. Görev için 4 eksen yeterli. |
+| Odometri kayarsa ne oluyor? | Nesneyi alırken kamera rover'a göre baktığı için etkilenmiyor; depoya her dönüşte ArUco ile sıfırlanıyor (yapay 52 mm / 2° → ~1 mm). |
+| Simülasyonda nesneler sepette neden havada? | Statik nesne + set_pose gecikmesi sepet duvarıyla çarpışıp rover'ı itiyordu; görsel taviz verildi (2 mm yetmedi, 10 mm yetti), ölçümle doğrulandı. Gerçek robotu etkilemez. |
+| Sepet derinliği neye göre seçildi? | Kolun erişim haritasıyla: 153 mm'de en alçak erişim z 23 → taban 15 mm. |
+| Rover neden depoya hep arkadan giriyor? | Önde yere konmuş nesneler var; yerinde dönerken şasi dönme merkezinden 180 mm savruluyor, duvar payı buna göre (x = −220). |
+| Nesne bulunamazsa? | 150 mm geri çekilip bir kez daha bakıyor, yine yoksa atlayıp devam ediyor; sonuçta başarı oranı raporlanıyor. |
 | Simülasyon sonuçları gerçeği ne kadar yansıtıyor? | Gürültü, ışık, servo boşluğu ve kavrama fiziği yok; bu yüzden sim ve gerçek sonuçlar ayrı tablolarda veriliyor. |
 
 ## Açık sorular / raporda belirtilecek sınırlar
 - Simülasyonda nesne yükseklikleri sınıftan biliniyor (h = 20 mm). Gerçekte farklı boyda nesneler gelirse paralaks düzeltmesi için yükseklik tahmini gerekir.
 - Planlama Öklid uzaklığı kullanıyor, engelleri hesaba katmıyor.
 - Gazebo'da nesneler `static`; kavrama fiziği yok (nesne kıskaca "yapıştırılıyor"). Gerçek kavrama başarısı donanımda ölçülecek.
+- Sınıf (küp/silindir) simülasyonda yer gerçeğinden alınıyor; B9'da YOLO ile kameradan.
+- Bırakma alanında nesneler arası 6 mm; gerçek kıskaç parmakları yan nesneye değebilir (A6/B11'de ölçülecek, gerekirse sıra atlanır).
+- Atlanan nesne yeniden plana alınmıyor.

@@ -40,6 +40,24 @@ def yerden_ara_noktalar(xy, h, sinif, yuva):
         ("cik", (yx, yy, Z_GUVENLI), KISKAC_ACIK),
     ]
 
+def yuvadan_ara_noktalar(sinif, yuva, hedef, h):
+    """Sepetin yuvasındaki nesneyi alıp yerde hedef (x, y)'ye bırakmak için sıralı ara noktalar (kol tabanına göre mm).
+    yerden_ara_noktalar'ın tersi."""
+    yx, yy = r.yuvalar(sinif)[yuva]
+    z_al = r.SEPET_TABAN + h / 2                              # nesnenin ortası: yuva tabanının h/2 üstü
+    hx, hy = hedef
+    z_yer = h / 2 - r.SASI_YUKSEKLIK                          # yer, kol tabanından 30 mm aşağıda
+    return [
+        ("ustune", (yx, yy, Z_GUVENLI), KISKAC_ACIK),
+        ("in_yuva", (yx, yy, z_al), KISKAC_ACIK),
+        ("kapat", (yx, yy, z_al), KISKAC_KAPALI),
+        ("kaldir", (yx, yy, Z_GUVENLI), KISKAC_KAPALI),
+        ("hedefe", (hx, hy, Z_GUVENLI), KISKAC_KAPALI),
+        ("in_yer", (hx, hy, z_yer), KISKAC_KAPALI),
+        ("birak", (hx, hy, z_yer), KISKAC_ACIK),
+        ("cik", (hx, hy, Z_GUVENLI), KISKAC_ACIK),
+    ]
+
 def acilara_cevir(noktalar):
     """Ara noktaları [(ad, (taban, ust, tahrik, kiskac))] listesine çevirir; biri bile ulaşılamıyorsa None."""
     sonuc = []

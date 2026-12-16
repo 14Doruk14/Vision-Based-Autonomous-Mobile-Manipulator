@@ -19,6 +19,7 @@ SARHOS_X = (-40.0, 175.0)             # arka ve ön sarhoş teker (bilye)
 SEPET = (168.0, 0.0)                  # sepetin merkezi, kol ekseninden 168 mm
 SEPET_IC = (60.0, 100.0)              # iç ölçü x, y: 2 sıra x 3 yuva, her yuva 30 x 33 mm
 SEPET_YUKSEKLIK = 25.0                # kenar yüksekliği (şasi üstünden)
+SEPET_TABAN = 15.0                     # yuva tabanı şasiden yukarıda: kol 153 mm'de en az z 23'e inebiliyor (16.12)
 KAMERA = (40.0, -100.0, 280.0)        # direğin tepesi: kolun yanında; sepetin üstünden x 263 bölgesini görür
 KAMERA_EGIM = 42.0                    # aşağı bakış (derece): görüş yerde ~x 190 (şasi ucu) .. ~730 mm
 
@@ -51,3 +52,14 @@ def birakma_merkezi(sinif):
     """Bir sınıfın bırakma alanının merkezi (x, y), kol eksenine göre mm."""
     a = math.radians(BIRAKMA_ACI[sinif])
     return (BIRAKMA_R * math.cos(a), BIRAKMA_R * math.sin(a))
+
+BIRAKMA_ARALIK = 26.0                             # alanda yan yana iki nesne arası (20 mm nesne + 6 mm boşluk)
+
+
+def birakma_noktasi(sinif, sira):
+    """Bırakma alanındaki sira'ıncı yer (0..4), kol eksenine göre mm.
+    Merkezden teğet yönde (alanın uzun kenarı boyunca) -52, -26, 0, +26, +52 mm."""
+    a = math.radians(BIRAKMA_ACI[sinif])
+    mx, my = birakma_merkezi(sinif)
+    t = (sira - 2) * BIRAKMA_ARALIK
+    return (mx - t * math.sin(a), my + t * math.cos(a))
