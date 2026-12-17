@@ -77,7 +77,7 @@ Not (14.12): kalan sim işleri ~30 parça, 17.12'ye sığmıyor -> B3–B8 önce
 **Gündüz 💻**
 1. B8'i kapat: `pi/adim4h_kiyas.py` ile tablo + `goruntuler/b8_kiyas.png`, RAPOR_NOTLARI + README → **sim katmanı B1–B8 biter**
 2. A2 kodu önceden: `adim4_klavye.py`'ye K tuşu → `duruslar.csv` (sahte STM32 ile test)
-3. **RobotKol2'yi RobotKolV3'e taşı** (kullanıcı kararı 16.12: tek depo daha temiz): `git subtree` ile geçmişiyle alt klasöre (ör. `mk1/`); `../pi` yolları, ROS paketleri, gece yedek betiğinin depo listesi güncellenir
+3. ✅ (17.12: `mk1/`, geçmişiyle; WSL `kol_ros` symlink'i mk1'e çevrildi, yedek listesinden RobotKol2 çıktı) **RobotKol2'yi RobotKolV3'e taşı** (kullanıcı kararı 16.12: tek depo daha temiz): `git subtree` ile geçmişiyle alt klasöre (ör. `mk1/`); `../pi` yolları, ROS paketleri, gece yedek betiğinin depo listesi güncellenir
 4. Pi'ye kod aktarma: Pi'de birleşik depoyu `git clone`, sonra `git pull`
 
 **Akşam 🏠**

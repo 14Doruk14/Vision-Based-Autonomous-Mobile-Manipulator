@@ -41,6 +41,7 @@ YOLO is needed because the tilted rover camera cannot tell cubes from cylinders 
 Planned result: total distance and time of "explore + plan" vs "greedy nearest object" in the same room.
 
 ## Layout
+- `mk1/` - the v2 project (EEZYbotARM MK1 table arm: STM32 firmware, kinematics, vision, ROS 2 `kol_ros`, RL), merged in with its full history via `git subtree` (Dec 2026); the old v2 repository is no longer updated
 - `pi/kinematik_mk2.py` - MK2 kinematics (same interface as v2 `kinematik.py`: `ileri`, `tutma_noktasi`, `ters`, `ters_3b`, `tutma_noktasi_3b`)
 - `pi/adim1_erisim.py` - reach map -> `goruntuler/erisim_mk2.png`
 - `cad/stl_yerlesim.py` - places each STL on its URDF link from its two pin holes
