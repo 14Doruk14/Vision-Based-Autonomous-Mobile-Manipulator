@@ -85,7 +85,7 @@ Sepette 3 küp + 3 silindir yeri var. 10 nesne en az 2 turda toplanabilir. Soru 
 
 - Planlama süresi ~0,2 s. Rover'ın sürüş süresi yanında önemsiz.
 - Odada açgözlü yöntem önce alt yarıyı topluyor, ikinci turda üst yarıdaki dağınık nesneler için odayı boydan boya geçiyor. Planlı yöntem odayı üst ve alt yarı diye iki tura bölüyor (`goruntuler/plan_kiyas.png`).
-- **B8'de yapılacak:** Rastgele odalarda sistematik ölçüm (yol, süre, başarı oranı) ve simülasyonda gerçek sürüş süresiyle kıyas.
+- B8'de tam görevde ölçüldü (bölüm 5). Rastgele odalarda tam görev ölçümü yapılmadı (tek oda dünyası).
 
 ---
 
@@ -108,6 +108,51 @@ Tam görev (simülasyon): 10/10 nesne doğru alanda, ~410 s, alışlarda odometr
 
 ---
 
+## 5. Ölçüm: planlı ve açgözlü rota tam görevde (B8)
+
+### Yöntem
+Aynı oda, aynı keşif haritası (`kesif_atla`), iki strateji sırayla 3'er kez, her koşu taze Gazebo. Düğüm her görev sonunda `olcumler/gorev_ozet.csv`'ye bir satır yazıyor: planın kâğıt üstündeki uzunluğu, TOPLA+DÖN'de sürülen yol (ham odometri: dönme merkezinin izi, gerçek robotta da ölçülebilir), durum durum süre, başarı.
+
+### Sonuç
+| | Planlı | Açgözlü | Kazanç |
+|---|---|---|---|
+| Plan (kâğıt) | 10,75 m | 11,65 m | %7,7 |
+| Sürülen yol | 13,64 m | 14,18 m | %3,8 |
+| Toplam süre | 404 s | 413 s | %2,1 |
+| TOPLA / DÖN / BOŞALT | 251 / 65 / 89 s | 244 / 81 / 88 s | −%2,9 / %19,8 / 0 |
+| Başarı | 30/30 | 30/30 | |
+
+- Kazanç gerçek görevde küçülüyor: iki stratejide de aynı olan işler (depo koridoru, 263 mm önde durma, ince ayar, her alış ve bırakmada ~9 s kol) toplamın çoğu. Rota yalnızca sürüşü kısaltıyor.
+- Açgözlü TOPLA'da 7 s hızlı (hep en yakına kısa atlamalar) ama turu odanın uzak köşesinde bitiriyor; dönüşte 16 s kaybediyor. Planlı yöntemin kazancı dönüş yolundan.
+- Koşular arası fark 0,01 m ve 1 s: simülasyon neredeyse deterministik; gerçek robotta daha çok koşu gerekir.
+- Sonuç cümlesi: "Planlama, kâğıt üstündeki %7,7'lik yol kazancının yaklaşık yarısını sürüşe, dörtte birini toplam süreye taşıyor; nesne sayısı ve oda büyüdükçe (B6: rastgele odalarda ort. %12, en fazla %26) bu pay artar."
+
+---
+
+## 6. RL ile IK (A11 / 13c, MK1 kolu)
+
+### Yöntem
+Aynı 500 görülmemiş hedef (tohum 1000+), PPO (13b, 600 bin adım) ile ters kinematik (Newton). Başarı eşiği 3 mm (RL'nin ödül tanımı).
+
+### Sonuçlar
+| Ölçü | RL (PPO) | IK |
+|---|---|---|
+| Başarı | 465/500 | 444/500 → **489/500** (çok başlangıçlı) |
+| Hata | ort. 3,0 mm (3 mm'de durmayı öğrendi) | 0,002 mm |
+| Süre | 7 ms, 44 adım | 0,09 ms |
+| Yol / düz çizgi | 1,19 | 1,14 (eklem uzayında düz geçiş de yay çizer) |
+| Eklem hareketi | 175° | 151° |
+| Ulaşılamayan hedef (100) | durur ama en yakın noktadan ort. 45 mm uzakta; 10 mm içinde 22/100 | 100/100 "çözüm yok", kol kıpırdamaz |
+| Kalibrasyon ±1/2/3° | ortanca 2,6 mm sabit, başarı %98 → %94 | açık döngü 3,3 / 6,3 / 9,8 mm; **+1 düzeltme 0,13 / 0,43 / 0,96 mm** |
+
+### Bulgular
+- ⭐ **Karşılaştırma IK'deki bir eksikliği buldu:** Tek başlangıçlı Newton, taban eksenine yakın (r < 60 mm) erişilebilir hedeflerin 56/500'ünde yakınsamıyordu (kaba tahmin yanlış çekim havzasında). 4×4 başlangıç ızgarası ile 489/500; kalan 11'i kol ekseninin arkasında ya da tepesinde (öne bakan kolla ulaşılamaz). 2B gidiş-dönüş testi 2627 → 2986/3000, eski görev planları değişmedi.
+- RL zikzak çizmiyor (yol IK'den ~%4 uzun) ama eklemleri %16 fazla oynatıyor (küçük düzeltmeler).
+- Eğitim dağılımı dışında (ulaşılamayan hedef) RL öngörülemez: salınmıyor ama en iyi yeri de bulmuyor, sınırda yerel bir noktada takılıyor. Çözüm: eğitime ulaşılamayan hedef eklemek ya da DLS (13e).
+- Kalibrasyon hatasında RL'nin üstünlüğü her adımda ucun gerçek yerini görmesinden; IK'ye tek bir ölçüm verilince (kamerayla bir kez bak, hedefi kaydır, yeniden çöz) 1 mm'nin altına iniyor ve RL'yi geçiyor. Sonuç: "Doğru model + bir kez geri bildirim, öğrenilmiş politikadan hem hassas hem hızlı."
+
+---
+
 ## Olası jüri soruları (kısa cevaplarla)
 Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 
@@ -118,7 +163,8 @@ Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 | Odometri hatası 26 mm'ye çıkıyordu, nasıl düzelttiniz? | Hata birikmiyordu (başa dönünce 0,1 mm), yani kayma değil yanlış referans noktasıydı. Hata vektörlerinden dönme merkezi (60, 13) bulundu; düzeltmeyle 1,3 mm. |
 | Neden YOLO değil de renk eşiği? | Önce eğitim verisi gerektirmeyen klasik yöntem; YOLO aynı görüntülerde kıyas olarak ekleniyor (B9), doğruluk + hız. |
 | Planlama neden kesin çözüm, sezgisel değil? | ≤12 nesnede kesin çözüm 0,2 s; en iyi çözümle kıyas tartışmasız. 2ⁿ büyüdüğü için ~15–20 nesnenin üstünde sezgisel yönteme geçilir. |
-| Planlamanın faydası ne kadar? | Oda: %7,7; rastgele odalarda ort. %12, en fazla %26 (B8'de sistematik). Fayda, nesneler dağınık olunca artıyor. |
+| Planlamanın faydası ne kadar? | Kâğıtta %7,7 (rastgele odalarda ort. %12, en fazla %26); tam görevde sürülen yol %3,8, süre %2,1, çünkü kol süresi ve sabit manevralar iki stratejide aynı. |
+| Açgözlü neden toplarken daha hızlı? | Hep en yakına kısa atlamalar; ama turu uzakta bitirip dönüşte kaybediyor (81 vs 65 s). Planlama turun bitişini de hesaba katıyor. |
 | Uzaklığı düz çizgiyle hesaplamak gerçekçi mi? | Engelsiz odada evet; engel eklenince gerçek yol uzar. Sınır olarak belirtiliyor. |
 | Neden MK2, neden 6 serbestlik dereceli kol değil? | Paralelkenar ağırlığı tabana taşıyor, ucuz servolarla yeterli tork; kıskaç açısı sabit kaldığı için yerden alma basit. Görev için 4 eksen yeterli. |
 | Odometri kayarsa ne oluyor? | Nesneyi alırken kamera rover'a göre baktığı için etkilenmiyor; depoya her dönüşte ArUco ile sıfırlanıyor (yapay 52 mm / 2° → ~1 mm). |
@@ -126,6 +172,8 @@ Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 | Sepet derinliği neye göre seçildi? | Kolun erişim haritasıyla: 153 mm'de en alçak erişim z 23 → taban 15 mm. |
 | Rover neden depoya hep arkadan giriyor? | Önde yere konmuş nesneler var; yerinde dönerken şasi dönme merkezinden 180 mm savruluyor, duvar payı buna göre (x = −220). |
 | Nesne bulunamazsa? | 150 mm geri çekilip bir kez daha bakıyor, yine yoksa atlayıp devam ediyor; sonuçta başarı oranı raporlanıyor. |
+| RL mi IK mi? | Bilinen modelde IK: 1500 kat hassas, 80 kat hızlı, ulaşılamayan hedefi tanır. RL'nin artısı ucu sürekli görmesi; ama IK'ye tek bir kamera düzeltmesi verince kalibrasyon hatasında da IK kazanıyor (±3°: 0,96 vs 2,6 mm). |
+| RL ulaşılamayan hedefte ne yapıyor? | Duruyor ama en yakın noktadan ort. 45 mm uzakta; eğitimde hiç görmediği bir durum. |
 | Simülasyon sonuçları gerçeği ne kadar yansıtıyor? | Gürültü, ışık, servo boşluğu ve kavrama fiziği yok; bu yüzden sim ve gerçek sonuçlar ayrı tablolarda veriliyor. |
 
 ## Açık sorular / raporda belirtilecek sınırlar

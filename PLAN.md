@@ -14,12 +14,16 @@ Hız: simülasyon günde ~3 adım (çoğu önceki koddan uyarlama), donanım gü
 | A3 | 6a Servo ↔ model eşlemesi + yeni servo sınırları | 🏠 | ⬜ |
 | A4 | 6b Kıskaç açı ↔ açıklık · 6c taban sıfırı, tabla eğimi, kumpas ölçümleri | 🏠 | ⬜ |
 | A5 | 7c Bilinen noktalara git + cetvelle hata ⭐ | 🏠 | ⬜ |
-| A6 | 8a–8b Camera Module 3, odak/pozlama/beyaz dengesi kilidi | 🏠 | ⬜ |
+| A6 | 8a–8b Camera Module 3, odak/pozlama/beyaz dengesi kilidi + **lens bozulması kalibrasyonu** (dama tahtası, `calibrateCamera` + `undistort`; homografiden önce şart) | 🏠 | ⬜ |
 | A7 | 9–10 gerçek kamerayla homografi + tespit ⭐ | 🏠 | ⬜ |
-| A8 | 11a–11c gerçek kolda görev, hata durumları, başarı oranı ⭐ | 🏠 | ⬜ |
+| A8 | 11a–11c gerçek kolda görev, hata durumları, başarı oranı ⭐ + **kavrama doğrulama** (kol kalkınca kamerayla: nesne yerde kaldı mı → tekrar dene) | 🏠 | ⬜ |
 | A9 | 12c–12d IK servisi, `al_birak` action, rosbag | 💻 | ⬜ |
 | A10 | 14a–14e kule dizme, sıra optimizasyonu ⭐ | 💻+🏠 | ⬜ |
-| A11 | 13c RL vs IK (500 hedef) ⭐ | 💻 | ⬜ |
+| A11 | 13c RL vs IK (500 hedef) ⭐: RL 465/500 (3 mm, 7 ms) · IK çok başlangıçlı Newton 444 → **489/500** (0,002 mm, 0,09 ms) · yol oranı 1,19 vs 1,14 · ulaşılamayan: IK durur, RL en iyi noktadan ort. 45 mm uzakta takılır · kalibrasyon ±3°: IK açık 9,8 mm, IK + 1 düzeltme 0,96 mm, RL ortanca 2,6 mm (başarı %98 → %94) | 💻 | ✅ |
+| A11b | 13d RL algoritmaları: SAC, TD3 (aynı 500 hedef + öğrenme hızı), vakit kalırsa SAC + HER; eğitimler arkada | 💻 | ⬜ |
+| A11c | 13e IK yöntemleri: DLS / Levenberg–Marquardt (ulaşılamayanda en yakın nokta, P3'e katkı), analitik Jakobiyen (hız); vakit kalırsa arama tablosu, RL + Newton karma | 💻 | ⬜ |
+| A12 | RViz görselleştirme (MarkerArray): keşif haritası (sınıf rengi), planlı rota (tur tur), bırakma alanları, o anki durum yazısı; video/sunum için | 💻 | ⬜ |
+| A13 | Rover görev action'ı `/topla` (başlat, geri bildirim: durum + alınan sayısı, iptal); A9 ile birlikte | 💻 | ⬜ |
 
 ## B. MK2 rover, hedef katman (RobotKolV3)
 | # | İş | Yer | Durum |
@@ -31,17 +35,31 @@ Hız: simülasyon günde ~3 adım (çoğu önceki koddan uyarlama), donanım gü
 | B5 | 4f Keşif: 4 durak × 12 bakış, 217 s, **10/10 nesne, ort. hata 1,3 mm** (en büyük 1,7); ArUco yer 0,2–1,7 mm; dönme merkezi (60, 13) bulgusu (önce ort. 15 mm). Engel → B7 | 💻 | ✅ |
 | B6 | 4g Planlama: kapasiteli en kısa rota (alt küme DP + tur içi permütasyon) vs açgözlü: oda 10 nesne **10,75 m vs 11,65 m (%7,7)**, plan 0,2 s; `pi/plan.py`, `pi/adim4g_plan.py`, `goruntuler/plan_kiyas.png` | 💻 | ✅ |
 | B7 | 4h Durum makinesi (`toplama_dugumu`): KEŞİF → PLAN → TOPLA → DÖN → BOŞALT. P1 iskelet ✅, P2 TOPLA ✅ (yaklaş + kamerayla ince ayar 260–266 mm, kol ile al: 10/10, 252 s); P3 DÖN ✅ (ArUco ile odometri sıfırlama: yapay 52 mm/2° kayma → 1 mm; dönme merkezli yanaşma: depoda 0,7–4 mm); P4 BOŞALT ✅ (tam görev 10/10 doğru alanda, 355 s, konma sapması 0,5–0,9 mm; sepet tabanı 15 mm: kol 153 mm'de z 23'ün altına inemiyor); P5 depo koridoru ✅ (konmuş nesnelere ve duvara çarpma giderildi; tam görev 10/10, 411 s, konma 0,1–0,3 mm; yerinde dönüşte şasi dönme merkezinden 180 mm savrulur); P6 hata durumları ✅ (kaybolan nesne: 2 deneme, atla, görev sürer: 9/10) | 💻 | ✅ |
-| B8 | Ölçüm: planlı vs açgözlü (yol, süre, başarı) ⭐ | 💻 | ⬜ |
-| B9 | 4i YOLO 2 sınıf, Gazebo otomatik etiket, klasikle kıyas ⭐ | 💻 | ⬜ |
+| B8 | Ölçüm: planlı vs açgözlü, 3'er tam görev: başarı 30/30 ikisinde; kâğıtta %7,7 → **sürülen yol 13,64 vs 14,18 m (%3,8), süre 404 vs 413 s (%2,1)**; kazanç dönüş yolundan (DÖN 65 vs 81 s), açgözlü TOPLA'da 7 s hızlı; `pi/adim4h_kiyas.py`, `goruntuler/b8_kiyas.png` | 💻 | ✅ |
+| B8b | Görüntü (sim) ⭐: **küp yönüne göre yaklaşma** (`minAreaRect` açısı → rover küp yüzüne dik yaklaşır; bileksiz MK2'de taban = bilek) · **klasik şekil sınıflandırma** (köşelilik, dairesellik, `approxPolyDP`; şu an sınıf yer gerçeğinden) = B9'un taban çizgisi | 💻 | ⬜ |
+| B9 | 4i YOLO 2 sınıf, Gazebo otomatik etiket, klasikle kıyas ⭐ + **alan rastgeleleştirme** (zemin dokusu, ışık, renk tonu, kamera açısı) + **ışık dayanıklılığı testi** (Gazebo ışığı değişirken tespit; gerekirse ArUco beyazından beyaz dengesi) | 💻 | ⬜ |
 | B10 | 4j YOLO çıkarım düğümü (**C++**, Pi 5) + hız kıyası ⭐ | 💻 | ⬜ |
 | B11 | MK2 baskı → montaj, aşağı L kıskaç ara parçası | 🏠 | 🟡 baskı |
-| B12 | MG996R ayrı 5 V, STM32'de MK2 sınırları + eşleme | 🏠 | ⬜ |
-| B13 | Şasi + enkoderli motorlar, STM32 enkoder/PWM, `V,sol,sag`, odometri | 🏠 | ⬜ |
-| B14 | ToF, ArUco, kamera direği + gerçek zemin homografisi | 🏠 | ⬜ |
-| B15 | Gerçek görev uçtan uca, sim vs gerçek ⭐ | 🏠 | ⬜ |
+| B12 | MG996R ayrı 5 V, STM32'de MK2 sınırları + eşleme + **watchdog**: STM32 500 ms komut almazsa servoları durdur | 🏠 | ⬜ |
+| B13 | Şasi + enkoderli motorlar, STM32 enkoder/PWM, `V,sol,sag`, odometri + **watchdog** motorlar için + **acil durdurma düğmesi** (motor gücünü fiziksel keser) | 🏠 | ⬜ |
+| B14 | ToF, ArUco, kamera direği + gerçek zemin homografisi + rover kamerasında lens kalibrasyonu | 🏠 | ⬜ |
+| B15 | Gerçek görev uçtan uca, sim vs gerçek ⭐ + kavrama doğrulama | 🏠 | ⬜ |
+
+## R. Rapor hazırlığı (sonuçlar var, toparlanacak)
+| # | İş | Ne zaman | Durum |
+|---|---|---|---|
+| R1 | **Hata bütçesi** ⭐: konum hatasını kaynaklara ayır (homografi 0,05, paralaks 1,5, odometri 0–2, ArUco 0,2–1,7 mm, kol kalibrasyonu, servo boşluğu); gerçekte aynı tablo → sim/gerçek kaynak kaynak kıyas | sim kısmı şimdi, gerçek B15 sonrası | ⬜ |
+| R2 | **Duyarlılık analizi**: kamera yüksekliği ±5 mm, eğim ±1°, dönme merkezi vb. yanlış ölçülürse hata ne olur (sim betiği); montajda dikkat edilecek ölçüler | donanımdan önce | ⬜ |
+| R3 | **Mimari + durum diyagramları**: düğüm/topic şeması (`rqt_graph` + temiz çizim), durum makinesi geçişleri | sim akşamları | ⬜ |
+| R4 | **Tek komutla başlatma**: rover açılınca tek launch | B15'ten önce | ⬜ |
+| R5 | **Demo senaryosu + video planı** (sahneler, açılar, RViz yan yana) | Nisan | ⬜ |
+
+Kural (16.12): yeni iş eklemeden önce "bitirmeye ne katıyor, neyin önüne geçiyor?" diye bakılır.
 
 ## C. Ek (vakit kalırsa)
 Lidar + SLAM + Nav2 (önce Gazebo) · AS5600 taban açı sensörü · humanoid simülasyonu (ayrı proje)
+ROS ekleri (16.12): **Behavior Tree** (py_trees_ros) ile aynı görev, sözlüklü durum makinesiyle kıyas · **ros2_control** (Gazebo'da gerçek eklem denetleyicisi + STM32 için C++ donanım arayüzü; MK2 paralel çubuk zorluğu; 4/5 arasında seçilecekse bu) · **micro-ROS** STM32'de (UART protokolü yerine; donanım oturduktan sonra) · **launch_testing + GitHub Actions** (başsız Gazebo'da 'görev 10/10' testi). Büyükler Şubat–Nisan'da değerlendirilecek.
+Görüntü ekleri (16.12): **Kalman filtresi** (harita konumu belirsizliğiyle; yakın bakış ağır basar) · **görsel servo** (ince ayar piksel hatasıyla, homografiyle kıyas) · **renksiz nesneler** (boş zemin farkı) · **engel tespiti** (bilinmeyen nesneler, P5'in genel hali).
 
 ## Takvim
 | Tarih | İş | Hedef |

@@ -123,3 +123,21 @@ def nesneleri_tani(goruntu, H):
                       "xy": yukseklik_duzelt(piksel_mm(H, merkez), h),
                       "merkez": merkez, "kontur": n["kontur"]})
     return sonuc
+
+def ust_yuz_zeminde(goruntu, kontur, H, h, ayak, hc):
+    """Üst yüz konturunun noktaları, h mm yükseklikteki gerçek yerleri (mm). Eğik bakışta şekli düzeltir."""
+    k = en_buyuk_kontur(ust_yuz_maskesi(goruntu, kontur))
+    if k is None:
+        return None
+    mm = piksel_mm(H, [tuple(map(float, p[0])) for p in k])         # yerde sanılan yerler
+    return np.array([yukseklik_duzelt(p, h, ayak, hc) for p in mm], np.float32)
+
+
+def sekil_ve_aci(nokta_mm, esik=DOLGUNLUK_ESIK):
+    """Zemine düzleştirilmiş üst yüzden (sınıf, dolgunluk, açı). Açı küp için 0..90 derece."""
+    (_, (w, h), aci) = cv2.minAreaRect(nokta_mm)
+    if w * h == 0:
+        return None, 0.0, 0.0
+    dolgunluk = cv2.contourArea(nokta_mm) / (w * h)
+    return ("kup" if dolgunluk > esik else "silindir"), dolgunluk, aci % 90
+
