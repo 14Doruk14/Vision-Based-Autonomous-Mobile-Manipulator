@@ -102,11 +102,8 @@ def _iki_cubuk(p7):
     on = math.degrees(math.atan2(p7[1] - p5[1], p7[0] - p5[0]))   # ön kolun yönü (5->7)
     return ust, on + 180
 
-def ters(x, z, tolerans=0.01, en_fazla=30):
-    """Kıskaç M'nin (x, z)'de olması için (ust_deg, tahrik_deg); bulunamazsa None.
-    Kaba tahminden başlar, Newton yöntemiyle açıları adım adım düzeltir."""
-    tahmin = _iki_cubuk((x - KISKAC_ILERI , z - KISKAC_DUSEY))   # tabla yatay varsayımıyla
-    u, t = tahmin if tahmin else (90.0, 180.0)
+def _newton(x, z, u, t, tolerans=0.01, en_fazla=30):
+    """(u, t) açılarından başlayıp Newton yöntemiyle M'yi (x, z)'ye götür; yakınsamazsa ya da sınır dışıysa None."""
     for _ in range(en_fazla):
         m = tutma_noktasi(u, t)
         if m is None:
@@ -127,6 +124,20 @@ def ters(x, z, tolerans=0.01, en_fazla=30):
         dt = -(a * hz - c * hx) / det
         olcek = min(1.0, 10 / max(abs(du), abs(dt), 1e-9))   # bir adımda en fazla 10°
         u, t = u + du * olcek, t + dt * olcek
+    return None
+
+# Kaba tahmin işe yaramazsa denenecek başlangıçlar: açı aralığını kabaca kaplayan 4 x 4 ızgara (13c bulgusu)
+BASLANGICLAR = [(u, t) for u in (45.0, 70.0, 95.0, 120.0) for t in (110.0, 150.0, 190.0, 230.0)]
+
+
+def ters(x, z, tolerans=0.01, en_fazla=30):
+    """Kıskaç M'nin (x, z)'de olması için (ust_deg, tahrik_deg); bulunamazsa None.
+    Önce kaba tahminden (iki çubuk formülü), olmazsa ızgaradaki başlangıçlardan Newton dener."""
+    tahmin = _iki_cubuk((x - KISKAC_ILERI, z - KISKAC_DUSEY))   # tabla yatay varsayımıyla
+    for u, t in [tahmin or (90.0, 180.0)] + BASLANGICLAR:
+        sonuc = _newton(x, z, u, t, tolerans, en_fazla)
+        if sonuc is not None:
+            return sonuc
     return None
 
 

@@ -105,7 +105,7 @@ Böylece hem düz program hem ROS düğümü hem RL simülasyonu aynı kodu kull
   - Eylem: Δtaban, Δomuz, Δdirsek (adım başına ±3°)
   - Ödül: yaklaşınca +, 3 mm altında bonus, sınır / geçersiz bölgede ceza
 - ✅ **13b** PPO eğitimi (stable-baselines3), öğrenme eğrisi (TensorBoard) — 08.12: 600k adım, sınama 93/100 (rastgele 0/100), ort. son mesafe 2,7 mm, ort. 44 adım; başarısızlar çalışma alanı kenarında (tabana çok yakın hedefler) ya da 3-3,6 mm ile eşiği kaçıranlar
-- ⬜ **13c** RL vs IK karşılaştırması (500 hedef): doğruluk (mm), başarı oranı, süre,
+- ✅ **13c** RL vs IK karşılaştırması (500 hedef, 16–17.12; sonuçlar RobotKolV3/RAPOR_NOTLARI bölüm 6): doğruluk (mm), başarı oranı, süre,
   ulaşılamayan hedefte davranış, yol düzgünlüğü, kalibrasyon gürültüsüne dayanıklılık;
   isteğe bağlı birkaç hedef gerçek kolda
 
