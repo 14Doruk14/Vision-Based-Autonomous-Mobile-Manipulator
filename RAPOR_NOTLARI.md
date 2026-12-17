@@ -43,6 +43,12 @@ Bu dosya raporun "Yöntem" ve "Tartışma" bölümleri için ham malzemedir; REA
 ### Klasik renk/şekil tespiti (YOLO sonra)
 - **Neden:** Simülasyonda nesneler doygun renkte, zemin ve kol ise gri (kol siyah PLA'dan basıldı, renk doygunluğu düşük). HSV doygunluk eşiği nesneyi tek satırda ayırıyor; eğitim verisi gerekmiyor. YOLO (B9) bunun karşısına kıyas olarak konacak: aynı görüntülerde doğruluk ve hız.
 
+### Eğik kamerada şekil ve küp açısı (B8b)
+- **Sorun:** MK1'de kamera tepeden dik bakıyordu; dolgunluk (alan / en küçük dikdörtgen) piksel uzayında ölçülüyordu. Rover kamerası 42° eğik: kare görüntüde paralelkenar, dolgunluk düşüyor.
+- **Çözüm:** Üst yüz konturunun her noktası homografi + yükseklik düzeltmesiyle zemine (mm) taşınıyor, dolgunluk ve `minAreaRect` açısı orada ölçülüyor (`ust_yuz_zeminde`, `sekil_ve_aci`).
+- **Alternatifler:** Görüntüyü kuşbakışına çevirmek (`warpPerspective`, tüm görüntü, daha yavaş); `approxPolyDP` köşe sayma (eğikte de paralelkenar 4 köşe verir ama daire bazen 5-6); YOLO (B9).
+- **Sonuç (180 etiketli Gazebo görüntüsü, 10 nesne (5 küp + 5 silindir) × 3 rover yönü (−30°, 0, +30°) × 2 uzaklık (263 ve 400 mm) × 3 yan kayma (−12, 0, +12 mm)):** piksel uzayında 109/180 (küp 19/90, silindir 90/90) → zeminde **180/180**. Dolgunluk: küp 0,932–0,975, silindir 0,771–0,801, eşik 0,89 (pay küp tarafında 0,042; orta nokta 0,866 gerçek kamerada yeniden ölçülüp seçilecek). Küp açısı hatası ort 0,10°, ortanca 0,05°, en kötü 2,0°.
+
 ---
 
 ## 2. Konum ve keşif (B5)
@@ -175,6 +181,8 @@ Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 | RL mi IK mi? | Bilinen modelde IK: 1500 kat hassas, 80 kat hızlı, ulaşılamayan hedefi tanır. RL'nin artısı ucu sürekli görmesi; ama IK'ye tek bir kamera düzeltmesi verince kalibrasyon hatasında da IK kazanıyor (±3°: 0,96 vs 2,6 mm). |
 | RL ulaşılamayan hedefte ne yapıyor? | Duruyor ama en yakın noktadan ort. 45 mm uzakta; eğitimde hiç görmediği bir durum. |
 | Simülasyon sonuçları gerçeği ne kadar yansıtıyor? | Gürültü, ışık, servo boşluğu ve kavrama fiziği yok; bu yüzden sim ve gerçek sonuçlar ayrı tablolarda veriliyor. |
+| Rover kamerasında neden MK1'in şekil yöntemi çalışmadı? | Eğik bakışta kare paralelkenar görünüyor, piksel dolgunluğu düşüyor (küp 19/90). Üst yüzü önce zemine düzleştirince 180/180. |
+| Küp açısı neden lazım? | MK2'de bilek yok; kıskaç küpe yüzüne dik gelmeli, bunu rover'ın yaklaşma yönü sağlıyor (P3). |
 
 ## Açık sorular / raporda belirtilecek sınırlar
 - Simülasyonda nesne yükseklikleri sınıftan biliniyor (h = 20 mm). Gerçekte farklı boyda nesneler gelirse paralaks düzeltmesi için yükseklik tahmini gerekir.

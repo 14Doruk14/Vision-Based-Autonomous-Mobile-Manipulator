@@ -1,0 +1,11 @@
+ad,bulunan_x,bulunan_y,gercek_x,gercek_y,hata_mm,gorulme,sinif,gercek_sinif
+sil_2,1899.0,-301.1,1900,-300,1.5,2,silindir,silindir
+kup_4,1301.4,-200.8,1300,-200,1.6,3,kup,kup
+kup_2,1599.4,-898.6,1600,-900,1.5,3,kup,kup
+sil_4,2199.7,1098.5,2200,1100,1.5,2,silindir,silindir
+sil_5,1500.3,501.3,1500,500,1.3,5,silindir,silindir
+kup_3,2099.4,301.7,2100,300,1.8,3,kup,kup
+sil_1,1101.6,1099.6,1100,1100,1.6,2,silindir,silindir
+kup_1,902.0,701.1,900,700,2.2,3,kup,kup
+kup_5,598.6,-1098.8,600,-1100,1.8,3,kup,kup
+sil_3,698.6,-600.9,700,-600,1.6,3,silindir,silindir

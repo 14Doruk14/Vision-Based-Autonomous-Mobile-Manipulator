@@ -9,16 +9,22 @@ NESNE_YARI = 10.0          # 20 mm nesnenin yarısı: lekenin ortası yerden ~10
 
 AYNI_NESNE_MM = 100.0      # iki görüş bundan yakınsa aynı nesne (en yakın iki nesne ~450 mm aralıklı)
 
-def haritaya_ekle(nesneler, xy):
-    """Yeni bir görüşü haritaya işle. nesneler: [{'xy': dizi, 'sayi': kaç kez görüldü}, ...]
-    Yakında nesne varsa onun yerini ortalamayla güncelle, yoksa yeni nesne ekle."""
+def haritaya_ekle(nesneler, xy, sinif=None):
+    """Yeni bir görüşü haritaya işle. nesneler: [{'xy': dizi, 'sayi': kaç kez görüldü, 'oy': {sınıf: sayı}}, ...]
+    Yakında nesne varsa onun yerini ortalamayla güncelle ve sınıfına oy ver, yoksa yeni nesne ekle."""
     xy = np.asarray(xy, dtype=float)
     for n in nesneler:
         if np.hypot(*(n["xy"] - xy)) < AYNI_NESNE_MM:
             n["xy"] = (n["xy"] * n["sayi"] + xy) / (n["sayi"] + 1)     # yürüyen ortalama
             n["sayi"] += 1
+            if sinif is not None:
+                n["oy"][sinif] = n["oy"].get(sinif, 0) + 1
             return
-    nesneler.append({"xy": xy, "sayi": 1})
+    nesneler.append({"xy": xy, "sayi": 1, "oy": {sinif: 1} if sinif is not None else {}})
+
+def sinif_karari(n):
+    """Haritadaki nesnenin en çok oy alan sınıfı; hiç oy yoksa None."""
+    return max(n["oy"], key=n["oy"].get) if n["oy"] else None
 
 def teker_duzelt(odom_yeri, merkez=(r.TEKER_X, r.DONME_Y)):
     """Gazebo odometrisi rover'ın DÖNME MERKEZİNİ izler; biz kol ekseninin (rover orijininin) yerini istiyoruz.
@@ -62,4 +68,19 @@ def gorulen_nesneler(goruntu, H, rover_yeri):
         xy = hg.piksel_mm(H, n["merkez"])                                # rover'a göre, ama yerde sanıyor
         xy = ts.yukseklik_duzelt(xy, NESNE_YARI, r.KAMERA[:2], r.KAMERA[2])  # 10 mm yükseklik düzeltmesi
         sonuc.append(odaya_cevir(xy, rover_yeri))                        # rover'a göre -> odaya göre
+    return sonuc
+
+def gorulen_sekiller(goruntu, H, rover_yeri):
+    """Görüntüdeki her nesne -> (odaya göre xy, sınıf, odaya göre küp açısı 0..90).
+    Üst yüz zemine düzleştirilerek ölçülür (B8b)."""
+    sonuc = []
+    for n in ts.nesneleri_bul(ts.nesne_maskesi(goruntu), en_az_alan=100):
+        if kenara_degiyor(n["kontur"], goruntu):
+            continue
+        nokta = ts.ust_yuz_zeminde(goruntu, n["kontur"], H, 2 * NESNE_YARI, r.KAMERA[:2], r.KAMERA[2])
+        if nokta is None:
+            continue
+        sinif, _, aci = ts.sekil_ve_aci(nokta)
+        xy = odaya_cevir(nokta.mean(axis=0), rover_yeri)
+        sonuc.append((xy, sinif, (aci + rover_yeri[2]) % 90))
     return sonuc

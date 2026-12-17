@@ -33,18 +33,13 @@ NESNE_BOY = 20.0                                 # küp kenarı = silindir çap�
 SEPET_Z = r.SASI_YUKSEKLIK + r.SEPET_YUKSEKLIK + NESNE_BOY / 2 + 10
 
 def son_harita():
-    """olcumler/ içindeki en yeni keşif CSV'sinden haritayı oku: [(x, y), ...] mm.
+    """olcumler/ içindeki en yeni keşif CSV'sinden haritayı oku: [((x, y), sınıf), ...] mm mm.
     Keşif 217 s sürüyor; durum makinesini denerken her seferinde keşif yapmayalım."""
     dosyalar = sorted(glob.glob(os.path.join(_KOK, "olcumler", "kesif_*.csv")))
     with open(dosyalar[-1], encoding="utf-8") as f:
         satirlar = list(csv.DictReader(f))
-    return [(float(s["bulunan_x"]), float(s["bulunan_y"])) for s in satirlar]
-
-
-def sinif_bul(xy):
-    """SADECE simülasyon (B9'da YOLO gelene kadar): haritadaki noktaya en yakın gerçek nesnenin şekli."""
-    en_yakin = min(ODA_NESNELER, key=lambda g: math.hypot(g[3] - xy[0], g[4] - xy[1]))
-    return en_yakin[1]
+        return [((float(s["bulunan_x"]), float(s["bulunan_y"])), s["sinif"]) for s in satirlar]
+    
 
 def rovere_gore(xy, yer):
     """Odaya göre (x, y) -> rover'a göre (x ileri, y sol) mm. harita.odaya_cevir'in tersi."""
@@ -278,16 +273,17 @@ class Toplama(Kesif):
         return False
     
     def d_kesif(self):
-        """KEŞİF: odayı gez, haritayı çıkar (ya da kesif_atla ile son CSV'den oku), sınıfları ekle."""
+        """KEŞİF: odayı gez, haritayı çıkar (ya da kesif_atla ile son CSV'den oku). Sınıf kameradan (B8b)."""
         if self.kesif_atla:
             while self.yer is None:                  # odometri gelsin (DON'da git() kullanacak)
                 time.sleep(0.1)
-            noktalar = son_harita()
+            self.liste = [(sinif, xy) for xy, sinif in son_harita()]
         else:
             self.kesif()
-            noktalar = [tuple(n["xy"]) for n in self.nesneler]
-        self.liste = [(sinif_bul(xy), xy) for xy in noktalar]
-        self.get_logger().info(f"Haritada {len(self.liste)} nesne")
+            self.liste = [(harita.sinif_karari(n), tuple(n["xy"])) for n in self.nesneler]
+        self.get_logger().info(f"Haritada {len(self.liste)} nesne: "
+                               f"{sum(1 for s, _ in self.liste if s == 'kup')} küp, "
+                               f"{sum(1 for s, _ in self.liste if s == 'silindir')} silindir")
         return "PLAN"
 
     def d_plan(self):

@@ -116,9 +116,9 @@ class Kesif(Node):
         for i in range(360 // BAKIS_ADIM):
             self.don(i * BAKIS_ADIM)
             time.sleep(0.3)                                   # rover tam dursun
-            for xy in harita.gorulen_nesneler(self.taze_goruntu(), H, self.yer):
+            for xy, sinif, _ in harita.gorulen_sekiller(self.taze_goruntu(), H, self.yer):
                 if not harita.birakmada(xy):
-                    harita.haritaya_ekle(self.nesneler, xy)
+                    harita.haritaya_ekle(self.nesneler, xy, sinif)
 
     def yer_hatasi(self, ad):
         """Odometrinin bildiği yer ile Gazebo'nun gerçek yeri arasındaki fark (SADECE simülasyonda ölçülebilir)."""
@@ -137,27 +137,29 @@ class Kesif(Node):
                                f"gerçek: {np.round(self.gercek, 1)}")
 
     def haritayi_olc(self):
-        """Haritadaki her nesneyi en yakın gerçek nesneyle eşle, hatayı yaz, CSV'ye kaydet (SADECE simülasyon)."""
+        """Haritadaki her nesneyi en yakın gerçek nesneyle eşle, konum ve sınıf hatasını yaz, CSV'ye kaydet (SADECE simülasyon)."""
         satirlar = []
         for n in self.nesneler:
             bx, by = n["xy"]
-            ad, _, _, gx, gy, _ = min(ODA_NESNELER, key=lambda g: math.hypot(g[3] - bx, g[4] - by))
+            ad, gercek_sinif, _, gx, gy, _ = min(ODA_NESNELER, key=lambda g: math.hypot(g[3] - bx, g[4] - by))
             hata = math.hypot(gx - bx, gy - by)
-            satirlar.append((ad, bx, by, gx, gy, hata, n["sayi"]))
+            sinif = harita.sinif_karari(n)
+            satirlar.append((ad, bx, by, gx, gy, hata, n["sayi"], sinif, gercek_sinif))
             self.get_logger().info(f"  {ad:6s} bulunan ({bx:.0f}, {by:.0f})  gerçek ({gx}, {gy})  "
-                                   f"hata {hata:.1f} mm  {n['sayi']} kez")
+                                   f"hata {hata:.1f} mm  {n['sayi']} kez  {sinif} {n['oy']}")
         bulunan = {s[0] for s in satirlar}
         eksik = [g[0] for g in ODA_NESNELER if g[0] not in bulunan]
         hatalar = [s[5] for s in satirlar]
+        sinif_dogru = sum(1 for s in satirlar if s[7] == s[8])
         self.get_logger().info(f"ÖZET: {len(bulunan)}/{len(ODA_NESNELER)} bulundu, eksik {eksik}, "
                                f"fazla {len(satirlar) - len(bulunan)}, ortalama hata {np.mean(hatalar):.1f} mm, "
-                               f"en büyük {max(hatalar):.1f} mm")
+                               f"en büyük {max(hatalar):.1f} mm, sınıf doğru {sinif_dogru}/{len(satirlar)}")
         dosya = os.path.join(_KOK, "olcumler", time.strftime("kesif_%Y%m%d_%H%M%S.csv"))
         os.makedirs(os.path.dirname(dosya), exist_ok=True)
         with open(dosya, "w", encoding="utf-8") as f:
-            f.write("ad,bulunan_x,bulunan_y,gercek_x,gercek_y,hata_mm,gorulme\n")
+            f.write("ad,bulunan_x,bulunan_y,gercek_x,gercek_y,hata_mm,gorulme,sinif,gercek_sinif\n")
             for s in satirlar:
-                f.write("%s,%.1f,%.1f,%d,%d,%.1f,%d\n" % s)
+                f.write("%s,%.1f,%.1f,%d,%d,%.1f,%d,%s,%s\n" % s)
         self.get_logger().info(f"Kaydedildi: {dosya}")
     
     def kesif(self):
