@@ -27,6 +27,7 @@ HZ = 20                                          # kol açılarının yayın sı
 KOL_EV = [0.0, 90.0, 165.0, gorev.KISKAC_ACIK]   # taban, ust, tahrik, kiskac: kol yukarıda, kamerayı kapatmaz
 ADIM_SURESI = 1.0                                # kolun bir ara noktadan diğerine geçişi (s)
 NESNE_BOY = 20.0                                 # küp kenarı = silindir çapı ve yüksekliği (mm)
+HIZALAMA_ESIK = 8.0      # küp ile kıskaç arası açı farkı bundan küçükse hizalamaya gerek yok (derece)
 # SADECE simülasyon: sepetteki nesnenin ortası yerden. Nesneler statik ve set_pose rover'ı biraz geriden izliyor;
 # sepetin İÇİNE koyunca dönüşlerde duvara girip rover'ı itiyordu (odometri 221-884 mm kaydı). 2 mm pay da yetmedi
 # (rover sürerken sallanıyor); duvarın 10 mm üstü:
@@ -48,6 +49,10 @@ def rovere_gore(xy, yer):
     dx, dy = xy[0] - rx, xy[1] - ry
     return (math.cos(a) * dx + math.sin(a) * dy,
             -math.sin(a) * dx + math.cos(a) * dy)
+
+def sar90(a):
+    """Açıyı -45..45 aralığına getir. Küp 90°'de bir kendine benzer: 0°, 90° ve 180° aynı duruştur."""
+    return (a + 45) % 90 - 45
 
 class Toplama(Kesif):
     def __init__(self):
@@ -208,6 +213,49 @@ class Toplama(Kesif):
             self.ileri(math.hypot(x, y) - YAKLASMA_MM)
         return xy
 
+    def kup_acisi(self, xy):
+        """Taze görüntüde xy'ye 100 mm'den yakın nesnenin odaya göre küp açısı (0..90). Göremezse None."""
+        for nokta, sinif, aci in harita.gorulen_sekiller(self.taze_goruntu(), H, self.yer):
+            if math.hypot(nokta[0] - xy[0], nokta[1] - xy[1]) < 100:
+                return aci
+        return None
+
+    def merkez(self):
+        """Dönme merkezinin odadaki yeri: kol ekseni + R(yön)·c. Yerinde dönerken sabit kalan nokta budur."""
+        cx, cy = r.TEKER_X, r.DONME_Y
+        a = math.radians(self.yer[2])
+        return (self.yer[0] + cx * math.cos(a) - cy * math.sin(a),
+                self.yer[1] + cx * math.sin(a) + cy * math.cos(a))
+
+    def merkeze_git(self, mx, my):
+        """Dönme merkezini (mx, my)'ye götür: önce o yöne dön (merkez oynamaz), sonra düz sür."""
+        x, y = self.merkez()
+        if math.hypot(mx - x, my - y) < 10:
+            return
+        self.don(math.degrees(math.atan2(my - y, mx - x)))
+        while rclpy.ok():
+            x, y = self.merkez()
+            mesafe = math.hypot(mx - x, my - y)
+            fark = kesif_dugumu.aci_farki(math.degrees(math.atan2(my - y, mx - x)), self.yer[2])
+            if mesafe < 5 or abs(fark) > 60:
+                break
+            self.sur(min(max(mesafe / 1000 * 0.5, 0.03), 0.15), math.radians(fark) * 1.5)
+            time.sleep(0.05)
+        self.sur(0.0, 0.0)
+
+    def hizali_dur(self, xy, yon_derece):
+        """Nesneye yon_derece yönünden bakarak YAKLASMA_MM + 150 önünde dur.
+        Dönme merkezini hedeflenir: son dönüş onu oynatmaz, kol ekseni tam istenen yere gelir."""
+        cx, cy = r.TEKER_X, r.DONME_Y
+        a = math.radians(yon_derece)
+        on = YAKLASMA_MM + 150
+        px, py = xy[0] - on * math.cos(a), xy[1] - on * math.sin(a)   # son duruşta kol ekseni burada
+        mx = px + cx * math.cos(a) - cy * math.sin(a)                  # o duruşta dönme merkezi
+        my = py + cx * math.sin(a) + cy * math.cos(a)
+        self.ileri(-150)
+        self.merkeze_git(mx, my)
+        self.don(yon_derece)
+
     def aruco_sifirla(self):
         """Yerdeki ArUco'ya bak, yerimizi kameradan ölç; düzeltmeyi öyle seç ki odometri bunu göstersin."""
         koseler = aruco.aruco_bul(self.taze_goruntu())
@@ -255,7 +303,7 @@ class Toplama(Kesif):
             self.ileri(-250)                                      # geri çekil, düz doğrultudan yeniden yanaş
 
     def topla_bir(self, i, sinif, xy):
-        """Bir nesneye yaklaş, kamerayla bul, al. 2 deneme: ikincisinde 150 mm geri çekilip yeniden yaklaşır.
+        """Bir nesneye yaklaş, kamerayla bul, küpse yüzüne dik gel, al. 2 deneme: ikincisinde 150 mm geri çekilir.
         Döndürür: True alındı, False alınamadı."""
         for deneme in range(2):
             if deneme > 0:
@@ -265,6 +313,21 @@ class Toplama(Kesif):
             bulunan = self.ince_ayar(xy)
             if bulunan is None:
                 continue
+            if sinif == "kup":
+                for tur in range(3):
+                    aci = self.kup_acisi(bulunan)
+                    if aci is None:
+                        break                                # açıyı göremedik: olduğu gibi al
+                    bakis = math.degrees(math.atan2(bulunan[1] - self.yer[1], bulunan[0] - self.yer[0]))
+                    fark = sar90(aci - bakis)
+                    self.get_logger().info(f"  {i}: hizalama {tur}: küp {aci:.1f}°, bakış {bakis:.1f}°, "
+                                           f"fark {fark:.1f}°")
+                    if abs(fark) < HIZALAMA_ESIK or tur == 2:
+                        break
+                    self.hizali_dur(bulunan, bakis + fark)
+                    yeni = self.ince_ayar(bulunan)
+                    if yeni is not None:
+                        bulunan = yeni
             x, y = rovere_gore(bulunan, self.gercek)         # SADECE ölçüm: gerçek yerden bakınca nesne nerede
             self.get_logger().info(f"  {i}: {sinif} önümde x {x:.0f} mm, y {y:.0f} mm, alınıyor")
             if self.al(sinif, bulunan):

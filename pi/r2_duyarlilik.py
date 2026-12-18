@@ -42,3 +42,4 @@ print(f"{'yanlış ölçü':<28}{'ortalama':>10}{'en büyük':>10}")
 for ad, ayak, hc, h in denemeler:
     ortalama, en_buyuk = hata_olc(ayak, hc, h)
     print(f"{ad:<28}{ortalama:>10.2f}{en_buyuk:>10.2f}")
+

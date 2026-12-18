@@ -48,6 +48,23 @@ Bu dosya raporun "Yöntem" ve "Tartışma" bölümleri için ham malzemedir; REA
 - **Çözüm:** Üst yüz konturunun her noktası homografi + yükseklik düzeltmesiyle zemine (mm) taşınıyor, dolgunluk ve `minAreaRect` açısı orada ölçülüyor (`ust_yuz_zeminde`, `sekil_ve_aci`).
 - **Alternatifler:** Görüntüyü kuşbakışına çevirmek (`warpPerspective`, tüm görüntü, daha yavaş); `approxPolyDP` köşe sayma (eğikte de paralelkenar 4 köşe verir ama daire bazen 5-6); YOLO (B9).
 - **Sonuç (180 etiketli Gazebo görüntüsü, 10 nesne (5 küp + 5 silindir) × 3 rover yönü (−30°, 0, +30°) × 2 uzaklık (263 ve 400 mm) × 3 yan kayma (−12, 0, +12 mm)):** piksel uzayında 109/180 (küp 19/90, silindir 90/90) → zeminde **180/180**. Dolgunluk: küp 0,932–0,975, silindir 0,771–0,801, eşik 0,89 (pay küp tarafında 0,042; orta nokta 0,866 gerçek kamerada yeniden ölçülüp seçilecek). Küp açısı hatası ort 0,10°, ortanca 0,05°, en kötü 2,0°.
+- **Küp yüzüne dik yaklaşma (P3):** MK2'de bilek yok, kıskacın yönünü taban, onu da rover'ın yönü belirliyor. İnce ayardan sonra küp açısı okunuyor; fark = `sar90(küp − bakış)` (kare 90°'de bir kendine benzer, en yakın yüz seçilir). Fark ≥ 8° ise rover 150 mm geri çekilip küpün yeni doğrultuda 413 mm önüne gidiyor, dönüp ince ayar yapıyor (en çok 3 tur). Hedef nokta kol ekseni değil **dönme merkezi** (60, 13): yerinde dönüş onu oynatmadığı için son dönüşten sonra kol ekseni tam istenen yere oturuyor (kol ekseni hedeflenseydi 40° dönüşte ~41 mm kayardı).
+- **Sonuç (tam görev, 10 nesne, Gazebo yer gerçeğiyle):** alış anında kıskaç–küp açı farkı 4 küpte −33,6 / 41,5 / 13,5 / −17,1° → **−0,4 / 0,4 / 0,7 / −0,5°**, hepsi tek turda; 5. küp 3,1° (eşik altı, dokunulmadı). 10/10 alındı, süre 488 s (hizalamasız ~406 s, +%20). Kameranın açı okumasında ~4°'ye varan hata görüldü (eşik 8° bu yüzden).
+
+### Duyarlılık analizi (R2) ve sabit kayma
+- **Soru:** Kamera ve nesne ölçüleri yanlış girilirse konum hatası ne olur? (`pi/r2_duyarlilik.py`, B8b'nin 180 görüntüsü)
+- **Sonuç:** doğru ölçülerle ort 1,29 / en kötü 1,88 mm. Kamera yüksekliği ±10 mm → en kötü 3,0; kamera x/y ±10 mm → en kötü 2,6; nesne yüksekliği +2 mm → ort 3,66 / en kötü 4,91. Yani kamera konumu cetvelle ölçülebilir, **nesne yüksekliği kumpasla ölçülmeli** (~1 mm konum / mm yükseklik).
+- **Bulgu ⭐:** Hata asimetrikti (kamera +10 mm yüksek girilince hata azalıyordu). Hata vektörü kamera yönünde ayrıştırılınca: **kameraya doğru 1,16–1,29 mm, yana 0,00–0,05 mm**; küp ve silindirde aynı, merkez hesabı yöntemine (nokta ortalaması / `moments` / `minAreaRect`) duyarsız (≤ 0,13 mm). Sistematik kayma: muhtemelen üst yüz maskesi kameraya bakan yan yüzden şerit alıyor ya da optik merkez `KAMERA` noktasından birkaç mm farklı.
+- **Düzeltme:** kayma görüntülerin yarısında öğrenildi (1,10 mm), diğer yarısında denendi: ort 1,29 → **0,26 mm**, en kötü 1,88 → 0,56 mm. Simde koda eklenmedi (alma başarısını değiştirmez); gerçek kamerada A7'de kalibrasyon adımı olarak ölçülecek.
+- **Eğim:** analiz edilmedi, çünkü homografi zemindeki tahtadan ölçülüyor ve kamera eğimini içeriyor; eğim yalnızca paralaks düzeltmesini etkiler, o da kamera konumu satırlarında var.
+
+### YOLO11n ile klasik yöntem (B9)
+- **Etiket:** elle değil, Gazebo yer gerçeğinden: her nesnenin 3B köşeleri (küp 8, silindir 32 nokta) rover'a göre çevrilip yükseklikleri kameradan bakışla yere düşürülüyor (`hc/(hc−z)`, paralaks düzeltmesinin tersi), homografinin tersiyle piksele; hepsini saran dikdörtgen = kutu. Kutunun %40'ından azı görüntüdeyse etiketlenmiyor, rover'ın 150 mm'den gerisi (şasi/sepet altı, kamera arkası; homografi orada işaret değiştiriyor) atılıyor.
+- **Veri:** eğitim 600 rastgele rover duruşu (%10 boş zemin) → 510 train (küp 249, silindir 235) + 90 val; test = B8b'nin 180 görüntüsü (193 nesne, klasik yöntem de bunlarda ölçüldü).
+- **Hazır COCO modeli:** küp ve silindir sınıfı yok; test görüntülerinde küpe "uçurtma", "dur işareti", silindire "uçak" dedi (9 görüntüde 14 yanlış, 0 doğru). Aktarımlı öğrenme: COCO gövdesi korunur, 80 sınıflı baş 2 sınıflıyla değiştirilir.
+- **Eğitim:** YOLO11n (2,6 M parametre, Pi 5 için), 640 px, 60 epoch, CPU'da 1,3 saat (~67 s/epoch). En iyi epoch 58.
+- **Sonuç (test):** P 0,999, R 1,000, mAP50 0,995, mAP50-95 0,988. Hedef nesnenin sınıfı: **klasik 180/180, 9,6 ms; YOLO 180/180, 22,6 ms** (laptop CPU, ısınma sonrası, görüntü okuma hariç).
+- **Yorum:** temiz simülasyonda (sabit ışık, düz zemin, doygun renk) YOLO klasik yöntemi geçemiyor, 2,4 kat yavaş. Klasik yöntem iki varsayıma dayanıyor (nesne renkli: S > 100; üst yüz parlak: V > 180); YOLO'nun gerekçesi bu varsayımların bozulduğu koşullarda aranmalı → P8 (ışık, zemin dokusu, renk tonu).
 
 ---
 
@@ -182,7 +199,15 @@ Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 | RL ulaşılamayan hedefte ne yapıyor? | Duruyor ama en yakın noktadan ort. 45 mm uzakta; eğitimde hiç görmediği bir durum. |
 | Simülasyon sonuçları gerçeği ne kadar yansıtıyor? | Gürültü, ışık, servo boşluğu ve kavrama fiziği yok; bu yüzden sim ve gerçek sonuçlar ayrı tablolarda veriliyor. |
 | Rover kamerasında neden MK1'in şekil yöntemi çalışmadı? | Eğik bakışta kare paralelkenar görünüyor, piksel dolgunluğu düşüyor (küp 19/90). Üst yüzü önce zemine düzleştirince 180/180. |
-| Küp açısı neden lazım? | MK2'de bilek yok; kıskaç küpe yüzüne dik gelmeli, bunu rover'ın yaklaşma yönü sağlıyor (P3). |
+| Küp açısı neden lazım? | MK2'de bilek yok; kıskaç küpe yüzüne dik gelmeli, bunu rover'ın yaklaşma yönü sağlıyor: alış anında açı farkı 14–42° → ≤ 0,7°. |
+| Neden YOLO, klasik yöntem zaten 180/180 değil mi? | Temiz simde evet, ve 2,4 kat hızlı. YOLO'nun değeri ışık/zemin/renk değişince ölçüldü (P8). |
+| Etiketleri elle mi çizdiniz? | Hayır: Gazebo'da nesnelerin ve rover'ın yeri biliniyor; 3B köşeler kameraya izdüşürüldü. 780 görüntü saniyeler içinde, kontrol çizimiyle doğrulandı. |
+| Neden hazır YOLO kullanılmadı? | COCO'da küp/silindir sınıfı yok; hazır model küpü 'uçurtma' sandı. Aktarımlı öğrenmeyle 510 görüntü yetti. |
+| Neden YOLO11n, neden daha büyük model değil? | Pi 5'in CPU'su sınır; n'de doğruluk zaten 0,995. Büyük model ~3 kat yavaş, kazandıracağı bir şey yok. |
+| Hizalamada neden kol ekseni değil dönme merkezi hedefleniyor? | Yerinde dönüşte sabit kalan nokta dönme merkezi (60, 13); onu hedefleyince son dönüş konumu bozmuyor. Kol eksenini hedefleseydik 40° dönüşte ~41 mm kayardı. |
+| Hizalama ne kadar zaman alıyor? | Tam görevde +%20 (406 → 488 s). Eşik 8° altındaki küplere dokunulmuyor. |
+| Hangi ölçüyü yanlış yaparsam hata en çok büyür? | Nesne yüksekliği (~1 mm/mm). Kamera konumu ±10 mm'de hata en çok 3 mm. |
+| 1,3 mm'lik hata neden sıfır değil? | Tamamı kameraya doğru sabit bir kayma (yana 0); bilinen yerlerle ölçülüp geri eklenince 0,26 mm. Gerçek kamerada aynı kalibrasyon yapılacak. |
 
 ## Açık sorular / raporda belirtilecek sınırlar
 - Simülasyonda nesne yükseklikleri sınıftan biliniyor (h = 20 mm). Gerçekte farklı boyda nesneler gelirse paralaks düzeltmesi için yükseklik tahmini gerekir.
