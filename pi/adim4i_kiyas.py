@@ -14,8 +14,8 @@ import tespit
 import yolo_etiket as ye
 KLASOR = os.path.dirname(os.path.abspath(__file__))
 EN_IYI = os.path.join(KLASOR, "..", "modeller", "b9_yolo11n", "weights", "best.pt")
+EN_IYI_R = os.path.join(KLASOR, "..", "modeller", "b9_yolo11n_rastgele", "weights", "best.pt")
 VERI = os.path.join(KLASOR, "..", "olcumler", "yolo", "data.yaml")
-
 sys.path.insert(0, os.path.join(KLASOR, "..", "ros2", "kol3_ros", "worlds"))
 from rover_dunya_olustur import ODA_NESNELER  # noqa: E402
 
@@ -100,13 +100,16 @@ def kiyasla(model, klasor):
     return {y: (dogru[y], 1000 * np.mean(sure[y]), hayalet[y]) for y in dogru}, len(satirlar)
 
 if __name__ == "__main__":
-    model = YOLO(EN_IYI)
-    olcum = model.val(data=VERI, split="test", imgsz=640, device="cpu", plots=False, verbose=False)
-    print(f"test: kesinlik P {olcum.box.mp:.3f}, duyarlılık R {olcum.box.mr:.3f}, "
-          f"mAP50 {olcum.box.map50:.3f}, mAP50-95 {olcum.box.map:.3f}")
-    print(f"\n{'koşul':<15}{'klasik':>9}{'YOLO':>9}{'hayalet klasik':>16}{'hayalet YOLO':>14}")
+    modeller = {"YOLO": YOLO(EN_IYI), "YOLO-R": YOLO(EN_IYI_R)}
+    for ad, model in modeller.items():
+        olcum = model.val(data=VERI, split="test", imgsz=640, device="cpu", plots=False, verbose=False)
+        print(f"{ad} test: P {olcum.box.mp:.3f}, R {olcum.box.mr:.3f}, "
+              f"mAP50 {olcum.box.map50:.3f}, mAP50-95 {olcum.box.map:.3f}")
+    print(f"\n{'koşul':<15}{'klasik':>9}{'YOLO':>9}{'YOLO-R':>9}"
+          f"{'hay. klasik':>13}{'hay. YOLO':>11}{'hay. YOLO-R':>13}")
     for kosul in KOSULLAR:
         klasor = B8B if kosul == "temiz" else os.path.join(P8, kosul)
-        sonuc, n = kiyasla(model, klasor)
-        print(f"{kosul:<15}{sonuc['klasik'][0]:>5}/{n:<3}{sonuc['yolo'][0]:>5}/{n:<3}"
-              f"{sonuc['klasik'][2]:>16}{sonuc['yolo'][2]:>14}")
+        s1, n = kiyasla(modeller["YOLO"], klasor)
+        s2, _ = kiyasla(modeller["YOLO-R"], klasor)
+        print(f"{kosul:<15}{s1['klasik'][0]:>5}/{n:<3}{s1['yolo'][0]:>5}/{n:<3}{s2['yolo'][0]:>5}/{n:<3}"
+              f"{s1['klasik'][2]:>13}{s1['yolo'][2]:>11}{s2['yolo'][2]:>13}")

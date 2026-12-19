@@ -65,6 +65,24 @@ Bu dosya raporun "Yöntem" ve "Tartışma" bölümleri için ham malzemedir; REA
 - **Eğitim:** YOLO11n (2,6 M parametre, Pi 5 için), 640 px, 60 epoch, CPU'da 1,3 saat (~67 s/epoch). En iyi epoch 58.
 - **Sonuç (test):** P 0,999, R 1,000, mAP50 0,995, mAP50-95 0,988. Hedef nesnenin sınıfı: **klasik 180/180, 9,6 ms; YOLO 180/180, 22,6 ms** (laptop CPU, ısınma sonrası, görüntü okuma hariç).
 - **Yorum:** temiz simülasyonda (sabit ışık, düz zemin, doygun renk) YOLO klasik yöntemi geçemiyor, 2,4 kat yavaş. Klasik yöntem iki varsayıma dayanıyor (nesne renkli: S > 100; üst yüz parlak: V > 180); YOLO'nun gerekçesi bu varsayımların bozulduğu koşullarda aranmalı → P8 (ışık, zemin dokusu, renk tonu).
+- **P8 zor koşullar:** B8b'nin aynı 180 duruşu 5 değiştirilmiş dünyada yeniden çekildi (`ros2/kol3_ros/worlds/p8_varyantlar.py`; her dünya tek şeyi değiştirir): **los** (güneş 1/3, ortam ışığı düşük), **yan_isik** (alçak yandan güneş, uzun gölge), **desenli_zemin** (ahşap doku, doygunluk 60–140, klasik eşik 100'ün iki yanında), **soluk** (pastel nesneler, S ~ 65–75), **yeni_renk** (yeşil/sarı, eğitimde yok).
+- **Klasik testin cömertliği (bulgu):** ilk kıyasta klasik yöntem, hedefin yerini bilerek yalnızca o lekeye bakıyordu; kenar ve alan süzgeçleri de atlanıyordu. Desenli zeminde 180/180 çıktı. Oysa keşifte zemin ile nesne tek dev lekeye birleşiyor (180 görüntünün 169'unda > 20000 px) ve süzgeç onu atıyor. Kıyas keşifteki gerçek yola (`harita.gorulen_sekiller`) çevrilince 54/180. Ders: taban çizgisi, sistemde gerçekten kullanılan yolla ölçülmeli.
+- **Alan rastgeleleştirme (YOLO-R):** temiz 600 görüntüye 8 rastgele dünyadan 600 görüntü eklendi. Her dünyada ışık şiddeti 0,25–1, yön ve yükseklik, ortam ışığı 0,1–0,5, iki nesne rengi (her ton, S 0,2–1) ve zemin (düz / ahşap / karo, rastgele ton) rastgele. Bölünme: 1020 train / 180 val, test yine B8b 180. GPU'da (RTX 5070 Laptop) 60 epoch 7 dakika (CPU'dan ~23 kat hızlı).
+- **Sonuç (hedef sınıfı doğru, 180 görüntü/koşul):**
+
+| koşul | klasik | YOLO | YOLO-R |
+|---|---|---|---|
+| temiz | 180 | 180 | 180 |
+| los | 0 | 180 | 180 |
+| yan_isik | 61 | 180 | 180 |
+| desenli_zemin | 54 | 176 | 180 |
+| soluk | 0 | 180 | 180 |
+| yeni_renk | 180 | 172 | 180 |
+| **toplam** | **475 (%44)** | **1068 (%98,9)** | **1080 (%100)** |
+
+  Hayalet (gerçek nesneye karşılık gelmeyen tespit): üç yöntemde de 0. B8b testinde YOLO-R: P 1,000, R 1,000, mAP50 0,995, mAP50-95 0,987 (temiz koşulda kayıp yok).
+- **Yorum:** klasik yöntem tam da varsayımlarının bozulduğu yerde çöküyor: los ve soluk 0 (V ve S eşiği), yan ışıkta gölgeli yüz. Renk tonu yeni olsa da doygunsa (yeni_renk) etkilenmiyor, çünkü tona bakmıyor. Temiz veriyle eğitilen YOLO bile ışık değişimlerinde kayıpsız; kaybı yalnızca zemin dokusu ve yeni renkte (12 görüntü). Rastgeleleştirme bu ikisini kapatıyor.
+- **Sınır (dürüstçe):** rastgele aralıklar test koşullarını **kapsayacak** şekilde seçildi. YOLO-R test görüntülerini görmedi ama test koşulları eğitim dağılımının içinde; %100, görülmüş dağılıma genelleme demek. Aynı oda, aynı nesne boyları; tamamen yeni bir duruma genellemenin sınavı gerçek kamera (A7).
 
 ---
 
@@ -200,7 +218,10 @@ Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 | Simülasyon sonuçları gerçeği ne kadar yansıtıyor? | Gürültü, ışık, servo boşluğu ve kavrama fiziği yok; bu yüzden sim ve gerçek sonuçlar ayrı tablolarda veriliyor. |
 | Rover kamerasında neden MK1'in şekil yöntemi çalışmadı? | Eğik bakışta kare paralelkenar görünüyor, piksel dolgunluğu düşüyor (küp 19/90). Üst yüzü önce zemine düzleştirince 180/180. |
 | Küp açısı neden lazım? | MK2'de bilek yok; kıskaç küpe yüzüne dik gelmeli, bunu rover'ın yaklaşma yönü sağlıyor: alış anında açı farkı 14–42° → ≤ 0,7°. |
-| Neden YOLO, klasik yöntem zaten 180/180 değil mi? | Temiz simde evet, ve 2,4 kat hızlı. YOLO'nun değeri ışık/zemin/renk değişince ölçüldü (P8). |
+| Neden YOLO, klasik yöntem zaten 180/180 değil mi? | Temiz simde evet, ve 2,4 kat hızlı. Ama 5 zor koşulda klasik toplam %44, YOLO %98,9, rastgeleleştirilmiş YOLO %100 (los ve soluk ışıkta klasik 0/180). |
+| YOLO-R %100: aşırı iyi değil mi, test sızmış mı? | Test görüntüleri eğitimde yok (ayrı duruşlar, ayrı dünyalar). Ama rastgele aralıklar test koşullarını kapsayacak seçildi, yani görülmüş dağılıma genelleme. Gerçek sınav gerçek kamera (A7). |
+| Klasik yöntem desenli zeminde neden önce 180/180 çıktı? | Test kodu hedefin yerini biliyordu ve süzgeçleri atlıyordu. Keşifteki gerçek yolla 54/180: zemin ve nesne tek lekeye birleşip süzgeçte atılıyor. Taban çizgisi sistemdeki gerçek yolla ölçülmeli. |
+| Rastgeleleştirmenin bedeli var mı? | Temiz testte kayıp yok (mAP50-95 0,988 → 0,987), hayalet 0. Veri 2 kat, eğitim GPU'da 7 dk. |
 | Etiketleri elle mi çizdiniz? | Hayır: Gazebo'da nesnelerin ve rover'ın yeri biliniyor; 3B köşeler kameraya izdüşürüldü. 780 görüntü saniyeler içinde, kontrol çizimiyle doğrulandı. |
 | Neden hazır YOLO kullanılmadı? | COCO'da küp/silindir sınıfı yok; hazır model küpü 'uçurtma' sandı. Aktarımlı öğrenmeyle 510 görüntü yetti. |
 | Neden YOLO11n, neden daha büyük model değil? | Pi 5'in CPU'su sınır; n'de doğruluk zaten 0,995. Büyük model ~3 kat yavaş, kazandıracağı bir şey yok. |
@@ -213,6 +234,7 @@ Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 - Simülasyonda nesne yükseklikleri sınıftan biliniyor (h = 20 mm). Gerçekte farklı boyda nesneler gelirse paralaks düzeltmesi için yükseklik tahmini gerekir.
 - Planlama Öklid uzaklığı kullanıyor, engelleri hesaba katmıyor.
 - Gazebo'da nesneler `static`; kavrama fiziği yok (nesne kıskaca "yapıştırılıyor"). Gerçek kavrama başarısı donanımda ölçülecek.
-- Sınıf (küp/silindir) simülasyonda yer gerçeğinden alınıyor; B9'da YOLO ile kameradan.
+- Sınıf (küp/silindir) görevde klasik yöntemle kameradan alınıyor (B8b P3). YOLO (B9) şimdilik çevrimdışı kıyasta; göreve bağlanması B10'da (C++ düğüm).
+- B9 YOLO-R'nin %100'ü simülasyonda ve eğitim aralıklarının içinde; gerçek kamerada ölçülmedi (A7).
 - Bırakma alanında nesneler arası 6 mm; gerçek kıskaç parmakları yan nesneye değebilir (A6/B11'de ölçülecek, gerekirse sıra atlanır).
 - Atlanan nesne yeniden plana alınmıyor.
