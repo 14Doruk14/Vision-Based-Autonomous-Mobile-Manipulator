@@ -52,7 +52,7 @@ public:
       giris.get(), cikis.get(), sekil[0], sekil[1], sekil[2]);
     yayinci_ = create_publisher<vision_msgs::msg::Detection2DArray>("yolo/tespitler", 10);
     abone_ = create_subscription<sensor_msgs::msg::Image>(
-      "rover_kamera", rclcpp::SensorDataQoS(),
+      "rover_kamera", rclcpp::QoS(1),
       [this](const sensor_msgs::msg::Image::ConstSharedPtr & m) { goruntu_geldi(m); });
   }
 
@@ -150,6 +150,7 @@ private:
   Ort::Env ortam_;
   std::unique_ptr<Ort::Session> oturum_;
   rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr yayinci_;
+  rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr abone_;
   double olcek_ = 1.0;   // orijinal piksel * olcek_ + pay = model pikseli
   int pay_x_ = 0, pay_y_ = 0;
   float esik_, nms_esik_;

@@ -141,3 +141,30 @@ def sekil_ve_aci(nokta_mm, esik=DOLGUNLUK_ESIK):
     dolgunluk = cv2.contourArea(nokta_mm) / (w * h)
     return ("kup" if dolgunluk > esik else "silindir"), dolgunluk, aci % 90
 
+
+KARE_SAPMA = 4.0      # mm: lekenin 20x20 kareden farkı bundan büyükse açıya güvenme
+
+
+def kup_acisi_kutuda(goruntu, kutu, H, boy, ayak, hc):
+    """YOLO kutusunun içinde küpün üst yüzünü bul, açısını döndür (0..90 derece); emin değilse None.
+    Sabit eşik yok: birçok eşik denenir, zemine düzleştirilince boy x boy kareye en çok benzeyen leke seçilir."""
+    u0, v0 = max(int(kutu[0]) - 4, 0), max(int(kutu[1]) - 4, 0)
+    kesit = cv2.GaussianBlur(goruntu[v0:int(kutu[3]) + 5, u0:int(kutu[2]) + 5], (3, 3), 0)
+    hsv = cv2.cvtColor(kesit, cv2.COLOR_BGR2HSV)
+    en_iyi, en_az = None, KARE_SAPMA
+    for kanal in (hsv[:, :, 1], hsv[:, :, 2], *cv2.split(kesit)):      # doygunluk, parlaklık, mavi, yeşil, kırmızı
+        for esik in np.unique(np.percentile(kanal, range(15, 95, 5))):
+            for maske in (kanal > esik, kanal <= esik):
+                k = en_buyuk_kontur(maske.astype(np.uint8) * 255)
+                if k is None or len(k) < 20:
+                    continue
+                mm = piksel_mm(H, k.reshape(-1, 2) + [u0, v0])
+                mm = np.stack(yukseklik_duzelt(mm.T, boy, ayak, hc), axis=1).astype(np.float32)
+                _, (w, h), aci = cv2.minAreaRect(mm)
+                if w * h == 0:
+                    continue
+                sapma = abs(w - boy) + abs(h - boy) + boy * abs(1 - cv2.contourArea(mm) / (w * h))
+                if sapma < en_az:
+                    en_iyi, en_az = aci % 90, sapma
+    return en_iyi
+

@@ -86,6 +86,15 @@ Bu dosya raporun "Yöntem" ve "Tartışma" bölümleri için ham malzemedir; REA
 
 ---
 
+### C++ YOLO düğümü (B10)
+- **Ne:** `yolo_dugumu` kamera karesini alır, 640×640'a oranı bozmadan sığdırır (letterbox), ONNX Runtime ile çalıştırır, eşik + sınıf başına NMS uygular, `/yolo/tespitler` olarak yayınlar. Mesajın `header`'ı kameranınki: tespitin hangi kareden geldiği belli.
+- **Neden ONNX Runtime:** OpenCV 4.6 DNN (Ubuntu 24.04) YOLO11'in ONNX dosyasını okuyamadı. ONNX Runtime'ın Pi 5 için aarch64 sürümü de var, PyTorch gerekmiyor.
+- **Kare kaybı bulgusu:** `SensorDataQoS` (best effort) ile 2,7 MB'lık karelerin 20'de 2'si ulaştı; `QoS(1)` (reliable, kuyrukta tek kare) ile 20/20.
+- **Doğruluk (laptop, 180 görüntü):** Python/ultralytics ile 180/180 aynı sayı ve sınıf, kutu farkı ortanca 0,00, en çok 0,49 px.
+- **Hız (laptop CPU, ikisi de 4 iş parçacığı):** düğüm içi 26–29 ms (düğüm kaydından birkaç örnek), ROS gidiş-dönüş ortanca 48,8 ms (%95 61,1), Python ROS'suz ortanca 23,6 ms (%95 26,6). C++ hızlandırmadı: sürenin çoğu ağın kendisi, onu iki tarafta da ONNX Runtime çalıştırıyor. Gidiş-dönüşteki fark görüntünün ROS'ta taşınması.
+- **Adil kıyas notu:** ultralytics kendi haline bırakılınca 16 parçacık açıp 125 ms'ye çıkıyordu; bu sayı kıyas olarak kullanılmadı. Gazebo açıkken alınan süreler de kullanılmadı.
+- **Kalan:** Pi 5'te aynı ölçüm; göreve bağlama.
+
 ## 2. Konum ve keşif (B5)
 
 ### Dönme merkezi (60, 13) bulgusu ⭐
@@ -224,6 +233,7 @@ Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 | Rastgeleleştirmenin bedeli var mı? | Temiz testte kayıp yok (mAP50-95 0,988 → 0,987), hayalet 0. Veri 2 kat, eğitim GPU'da 7 dk. |
 | Etiketleri elle mi çizdiniz? | Hayır: Gazebo'da nesnelerin ve rover'ın yeri biliniyor; 3B köşeler kameraya izdüşürüldü. 780 görüntü saniyeler içinde, kontrol çizimiyle doğrulandı. |
 | Neden hazır YOLO kullanılmadı? | COCO'da küp/silindir sınıfı yok; hazır model küpü 'uçurtma' sandı. Aktarımlı öğrenmeyle 510 görüntü yetti. |
+| C++ düğümü Python'dan hızlı mı? | Hayır: aynı iş parçacığı sayısında 26–29 ms'ye 24 ms. İkisi de ağı ONNX Runtime'da çalıştırıyor. C++'ın artısı ROS düğümünün PyTorch/ultralytics olmadan çalışması. |
 | Neden YOLO11n, neden daha büyük model değil? | Pi 5'in CPU'su sınır; n'de doğruluk zaten 0,995. Büyük model ~3 kat yavaş, kazandıracağı bir şey yok. |
 | Hizalamada neden kol ekseni değil dönme merkezi hedefleniyor? | Yerinde dönüşte sabit kalan nokta dönme merkezi (60, 13); onu hedefleyince son dönüş konumu bozmuyor. Kol eksenini hedefleseydik 40° dönüşte ~41 mm kayardı. |
 | Hizalama ne kadar zaman alıyor? | Tam görevde +%20 (406 → 488 s). Eşik 8° altındaki küplere dokunulmuyor. |
@@ -234,7 +244,7 @@ Her adımda yenileri eklenir. Cevabın ayrıntısı yukarıdaki bölümlerde.
 - Simülasyonda nesne yükseklikleri sınıftan biliniyor (h = 20 mm). Gerçekte farklı boyda nesneler gelirse paralaks düzeltmesi için yükseklik tahmini gerekir.
 - Planlama Öklid uzaklığı kullanıyor, engelleri hesaba katmıyor.
 - Gazebo'da nesneler `static`; kavrama fiziği yok (nesne kıskaca "yapıştırılıyor"). Gerçek kavrama başarısı donanımda ölçülecek.
-- Sınıf (küp/silindir) görevde klasik yöntemle kameradan alınıyor (B8b P3). YOLO (B9) şimdilik çevrimdışı kıyasta; göreve bağlanması B10'da (C++ düğüm).
+- Sınıf (küp/silindir) görevde klasik yöntemle kameradan alınıyor (B8b P3). YOLO (B9) şimdilik çevrimdışı kıyasta; C++ düğümü (B10) tespitleri yayınlıyor ama göreve henüz bağlanmadı; hız Pi 5'te ölçülmedi.
 - B9 YOLO-R'nin %100'ü simülasyonda ve eğitim aralıklarının içinde; gerçek kamerada ölçülmedi (A7).
 - Bırakma alanında nesneler arası 6 mm; gerçek kıskaç parmakları yan nesneye değebilir (A6/B11'de ölçülecek, gerekirse sıra atlanır).
 - Atlanan nesne yeniden plana alınmıyor.

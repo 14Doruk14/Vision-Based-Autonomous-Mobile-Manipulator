@@ -84,3 +84,21 @@ def gorulen_sekiller(goruntu, H, rover_yeri):
         xy = odaya_cevir(nokta.mean(axis=0), rover_yeri)
         sonuc.append((xy, sinif, (aci + rover_yeri[2]) % 90))
     return sonuc
+
+def yolo_sekiller(goruntu, tespitler, H, rover_yeri):
+    """gorulen_sekiller'in YOLO'lu hali, aynı biçimde döner: (odaya göre xy, sınıf, odaya göre küp açısı ya da None).
+    tespitler: [(sınıf, (u0, v0, u1, v1)), ...] piksel, bu görüntüye ait."""
+    yukseklik, genislik = goruntu.shape[:2]
+    sonuc = []
+    for sinif, (u0, v0, u1, v1) in tespitler:
+        if u0 <= 1 or v0 <= 1 or u1 >= genislik - 1 or v1 >= yukseklik - 1:
+            continue                                                     # yarısı dışarıda: ortası yanlış olur
+        xy = hg.piksel_mm(H, ((u0 + u1) / 2, (v0 + v1) / 2))
+        xy = ts.yukseklik_duzelt(xy, NESNE_YARI, r.KAMERA[:2], r.KAMERA[2])   # kutunun ortası ~ nesnenin ortası
+        aci = None
+        if sinif == "kup":
+            aci = ts.kup_acisi_kutuda(goruntu, (u0, v0, u1, v1), H, 2 * NESNE_YARI, r.KAMERA[:2], r.KAMERA[2])
+        if aci is not None:
+            aci = (aci + rover_yeri[2]) % 90
+        sonuc.append((odaya_cevir(xy, rover_yeri), sinif, aci))
+    return sonuc

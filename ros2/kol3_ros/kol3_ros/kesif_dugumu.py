@@ -13,6 +13,7 @@ from nav_msgs.msg import Odometry
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import Image
+from vision_msgs.msg import Detection2DArray
 
 _KOK = os.path.normpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", ".."))
 sys.path.insert(0, os.path.join(_KOK, "pi"))
@@ -44,6 +45,10 @@ class Kesif(Node):
         self.goruntu = None
         self.goruntu_zamani = 0.0
         self.kopru = CvBridge()
+        self.algi = self.declare_parameter("algi", "klasik").value   # 'klasik' ya da 'yolo' (B10)
+        self.kareler = {}                # son görüntüler: {zaman damgası: (geliş zamanı, görüntü)}
+        self.tespit = None               # son YOLO cevabı: (zaman damgası, [(sınıf, kutu), ...])
+        self.create_subscription(Detection2DArray, "yolo/tespitler", self.tespit_geldi, 10)
         self.nesneler = []               # harita: [{'xy', 'sayi'}, ...]
         self.create_subscription(Odometry, "odom", self.odom_geldi, 10)
         self.create_subscription(Odometry, "gercek_konum", self.gercek_geldi, 10)
@@ -68,6 +73,17 @@ class Kesif(Node):
     def kamera_geldi(self, msg):
         self.goruntu = self.kopru.imgmsg_to_cv2(msg, desired_encoding="bgr8")
         self.goruntu_zamani = time.time()
+        damga = (msg.header.stamp.sec, msg.header.stamp.nanosec)
+        self.kareler = dict(list(self.kareler.items())[-19:])          # yalnız son 20 kare kalsın
+        self.kareler[damga] = (self.goruntu_zamani, self.goruntu)
+
+    def tespit_geldi(self, msg):
+        """yolo_dugumu'nun cevabı: merkez + boy -> köşeler (u0, v0, u1, v1)."""
+        liste = []
+        for d in msg.detections:
+            c, w, h = d.bbox.center.position, d.bbox.size_x / 2, d.bbox.size_y / 2
+            liste.append((d.results[0].hypothesis.class_id, (c.x - w, c.y - h, c.x + w, c.y + h)))
+        self.tespit = ((msg.header.stamp.sec, msg.header.stamp.nanosec), liste)
 
     def sur(self, v, w):
         """İleri hız v (m/s), dönme hızı w (rad/s)."""
@@ -111,12 +127,30 @@ class Kesif(Node):
             time.sleep(0.05)
         return self.goruntu
 
+    def gor(self):
+        """Durduktan sonraki görüntüde ne var: [(odaya göre xy, sınıf, küp açısı ya da None), ...].
+        algi parametresi yöntemi seçer; çağıran hangisi olduğunu bilmez."""
+        if self.algi == "klasik":
+            return harita.gorulen_sekiller(self.taze_goruntu(), H, self.yer)
+        dur, uyari = time.time(), False
+        while rclpy.ok():
+            if self.tespit is not None:
+                damga, tespitler = self.tespit
+                zaman, goruntu = self.kareler.get(damga, (0.0, None))    # tespitin yapıldığı kare
+                if zaman >= dur + 0.3:                                   # biz durduktan sonra çekilmiş
+                    return harita.yolo_sekiller(goruntu, tespitler, H, self.yer)
+            if not uyari and time.time() > dur + 5:
+                self.get_logger().warn("YOLO tespiti gelmiyor: yolo_dugumu çalışıyor mu?")
+                uyari = True
+            time.sleep(0.02)
+        return []
+
     def bak(self):
         """Yerinde 360° dön; her BAKIS_ADIM derecede dur, görüleni haritaya işle."""
         for i in range(360 // BAKIS_ADIM):
             self.don(i * BAKIS_ADIM)
             time.sleep(0.3)                                   # rover tam dursun
-            for xy, sinif, _ in harita.gorulen_sekiller(self.taze_goruntu(), H, self.yer):
+            for xy, sinif, _ in self.gor():
                 if not harita.birakmada(xy):
                     harita.haritaya_ekle(self.nesneler, xy, sinif)
 
